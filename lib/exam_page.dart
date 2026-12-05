@@ -729,8 +729,8 @@ class _ExamPageState extends State<ExamPage> {
                   _submitting
                       ? 'Saving your result...'
                       : result != null
-                      ? 'Exam submitted'
-                      : 'Could not see your result',
+                      ? 'Exam submitted Successfully'
+                      : 'Good luck',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 24,
@@ -759,8 +759,8 @@ class _ExamPageState extends State<ExamPage> {
                   const Text('Your result has been saved.'),
                 ] else if (_submissionSaved) ...[
                   const Text(
-                    'Your exam was submitted successfully. Your score is '
-                    'hidden until an admin releases it.',
+                    'Your Score Will Released After Some Days',
+                    //'hidden until an admin releases it.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),

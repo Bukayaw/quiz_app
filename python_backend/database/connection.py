@@ -1,22 +1,23 @@
 
-import pyodbc
+import os
+import psycopg
 from fastapi import HTTPException
 
-CONNECTION_STRING = (
-    "DRIVER={ODBC Driver 18 for SQL Server};"
-    "SERVER=localhost;"
-    "DATABASE=QuizApp;"
-    "Trusted_Connection=yes;"
-    "TrustServerCertificate=yes;"
-)
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 
 def get_connection():
+    if not DATABASE_URL:
+        raise HTTPException(
+            status_code=500,
+            detail="DATABASE_URL environment variable is not configured"
+        )
+
     try:
-        return pyodbc.connect(CONNECTION_STRING, timeout=5)
-    except pyodbc.Error as exc:
-        print("SQL Server connection error:", exc)
+        return psycopg.connect(DATABASE_URL, connect_timeout=10)
+    except psycopg.Error as exc:
+        print("PostgreSQL connection error:", exc)
         raise HTTPException(
             status_code=503,
-            detail=f"Cannot connect to SQL Server: {exc}"
+            detail="Cannot connect to PostgreSQL database"
         )

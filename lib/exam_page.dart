@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 
 class ExamPage extends StatefulWidget {
   const ExamPage({super.key, required this.userId});
@@ -38,15 +38,7 @@ class _ExamPageState extends State<ExamPage> {
   Timer? countdown;
   Timer? _resultReleaseTimer;
 
-  // Web/Desktop: localhost.
-  // Android emulator: 10.0.2.2.
-  // Physical phone: replace with your computer's LAN IP address.
-  String get apiBaseUrl {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-      return 'http://127.0.0.1:8000';
-    }
-    return 'http://10.0.2.2:8000';
-  }
+  String get apiBaseUrl => ApiConfig.baseUrl;
 
   @override
   void initState() {
@@ -729,8 +721,8 @@ class _ExamPageState extends State<ExamPage> {
                   _submitting
                       ? 'Saving your result...'
                       : result != null
-                      ? 'Exam submitted'
-                      : 'Could not see your result',
+                      ? 'Exam submitted Successfully'
+                      : 'Good luck',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 24,
@@ -759,8 +751,8 @@ class _ExamPageState extends State<ExamPage> {
                   const Text('Your result has been saved.'),
                 ] else if (_submissionSaved) ...[
                   const Text(
-                    'Your exam was submitted successfully. Your score is '
-                    'hidden until an admin releases it.',
+                    'Your Score Will Released After Some Days',
+                    //'hidden until an admin releases it.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),

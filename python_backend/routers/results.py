@@ -1,4 +1,4 @@
-import pyodbc
+import psycopg2
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -48,34 +48,34 @@ def start_exam(request: StartExamRequest):
         cursor.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
 
         cursor.execute(
-            "SELECT UserId FROM dbo.Users WHERE UserId = ?",
-            request.user_id
+            'SELECT "UserId" FROM "Users" WHERE "UserId" = %s',
+            (request.user_id,)
         )
         if cursor.fetchone() is None:
             raise HTTPException(status_code=404, detail="Student not found.")
 
         cursor.execute(
             """
-            SELECT TopicName
-            FROM dbo.Topics
-            WHERE TopicId = ? AND IsActive = 1 AND IsDeleted = 0
+            SELECT "TopicName"
+            FROM "Topics"
+            WHERE "TopicId" = %s AND "IsActive" = TRUE
+                AND "IsDeleted" = FALSE
             """,
-            request.topic_id
+            (request.topic_id,)
         )
         topic = cursor.fetchone()
         if topic is None:
             raise HTTPException(status_code=404, detail="Topic not found.")
 
-        placeholders = ", ".join("?" for _ in request.question_ids)
+        placeholders = ", ".join("%s" for _ in request.question_ids)
         cursor.execute(
             f"""
-            SELECT QuestionId
-            FROM dbo.Questions
-            WHERE TopicId = ? AND IsActive = 1
-                AND QuestionId IN ({placeholders})
+            SELECT "QuestionId"
+            FROM "Questions"
+            WHERE "TopicId" = %s AND "IsActive" = TRUE
+                AND "QuestionId" IN ({placeholders})
             """,
-            request.topic_id,
-            *request.question_ids
+            (request.topic_id, *request.question_ids)
         )
         valid_question_ids = {row.QuestionId for row in cursor.fetchall()}
         if valid_question_ids != set(request.question_ids):
@@ -86,12 +86,14 @@ def start_exam(request: StartExamRequest):
 
         cursor.execute(
             """
-            SELECT TOP 1 ExamId
-            FROM dbo.Exams WITH (UPDLOCK, HOLDLOCK)
-            WHERE TopicId = ? AND IsActive = 1
-            ORDER BY ExamId
+            SELECT "ExamId"
+            FROM "Exams"
+            WHERE "TopicId" = %s AND "IsActive" = TRUE
+            ORDER BY "ExamId"
+            LIMIT 1
+            FOR UPDATE
             """,
-            request.topic_id
+            (request.topic_id,)
         )
         exam = cursor.fetchone()
 
@@ -99,68 +101,61 @@ def start_exam(request: StartExamRequest):
             exam_name = f"{topic.TopicName} Quiz"[:150]
             cursor.execute(
                 """
-                INSERT INTO dbo.Exams
-                    (TopicId, ExamName, DurationMinutes, TotalQuestions, PassMark)
-                OUTPUT INSERTED.ExamId
-                VALUES (?, ?, 5, ?, 50)
+                INSERT INTO "Exams"
+                    ("TopicId", "ExamName", "DurationMinutes",
+                     "TotalQuestions", "PassMark")
+                VALUES (%s, %s, 5, %s, 50)
+                RETURNING "ExamId"
                 """,
-                request.topic_id,
-                exam_name,
-                len(request.question_ids)
+                (request.topic_id, exam_name, len(request.question_ids))
             )
             exam_id = cursor.fetchone().ExamId
         else:
             exam_id = exam.ExamId
             cursor.execute(
                 """
-                UPDATE dbo.Exams
-                SET TotalQuestions = ?
-                WHERE ExamId = ?
+                UPDATE "Exams"
+                SET "TotalQuestions" = %s
+                WHERE "ExamId" = %s
                 """,
-                len(request.question_ids),
-                exam_id
+                (len(request.question_ids), exam_id)
             )
 
         cursor.execute(
-            "SELECT QuestionId FROM dbo.ExamQuestions WHERE ExamId = ?",
-            exam_id
+            'SELECT "QuestionId" FROM "Exam Questions" WHERE "ExamId" = %s',
+            (exam_id,)
         )
         exam_question_ids = {row.QuestionId for row in cursor.fetchall()}
-        next_order = 0
         cursor.execute(
             """
-            SELECT COALESCE(MAX(QuestionOrder), 0)
-            FROM dbo.ExamQuestions
-            WHERE ExamId = ?
+            SELECT COALESCE(MAX("QuestionOrder"), 0) AS "MaxQuestionOrder"
+            FROM "Exam Questions"
+            WHERE "ExamId" = %s
             """,
-            exam_id
+            (exam_id,)
         )
-        next_order = cursor.fetchone()[0]
+        next_order = cursor.fetchone().MaxQuestionOrder
 
         for question_id in request.question_ids:
             if question_id not in exam_question_ids:
                 next_order += 1
                 cursor.execute(
                     """
-                    INSERT INTO dbo.ExamQuestions
-                        (ExamId, QuestionId, QuestionOrder)
-                    VALUES (?, ?, ?)
+                    INSERT INTO "Exam Questions"
+                        ("ExamId", "QuestionId", "QuestionOrder")
+                    VALUES (%s, %s, %s)
                     """,
-                    exam_id,
-                    question_id,
-                    next_order
+                    (exam_id, question_id, next_order)
                 )
 
         cursor.execute(
             """
-            INSERT INTO dbo.ExamResults
-                (UserId, ExamId, Score, TotalQuestions, Status)
-            OUTPUT INSERTED.ResultId
-            VALUES (?, ?, 0, ?, 'InProgress')
+            INSERT INTO "Exam Results"
+                ("UserId", "ExamId", "Score", "TotalQuestions", "Status")
+            VALUES (%s, %s, 0, %s, 'InProgress')
+            RETURNING "ResultId"
             """,
-            request.user_id,
-            exam_id,
-            len(request.question_ids)
+            (request.user_id, exam_id, len(request.question_ids))
         )
         result_id = cursor.fetchone().ResultId
         connection.commit()
@@ -169,7 +164,7 @@ def start_exam(request: StartExamRequest):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Start exam database error:", exc)
         raise HTTPException(
@@ -199,11 +194,12 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
         cursor.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
         cursor.execute(
             """
-            SELECT UserId, ExamId, Score, TotalQuestions, Status
-            FROM dbo.ExamResults WITH (UPDLOCK, ROWLOCK)
-            WHERE ResultId = ?
+            SELECT "UserId", "ExamId", "Score", "TotalQuestions", "Status"
+            FROM "Exam Results"
+            WHERE "ResultId" = %s
+            FOR UPDATE
             """,
-            result_id
+            (result_id,)
         )
         result = cursor.fetchone()
         if result is None:
@@ -230,20 +226,21 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
                 detail="Submitted answers do not match the exam question count."
             )
 
-        placeholders = ", ".join("?" for _ in question_ids)
+        placeholders = ", ".join("%s" for _ in question_ids)
         cursor.execute(
             f"""
-            SELECT questions.QuestionId, options.OptionId, options.IsCorrect
-            FROM dbo.ExamQuestions AS exam_questions
-            INNER JOIN dbo.Questions AS questions
-                ON questions.QuestionId = exam_questions.QuestionId
-            LEFT JOIN dbo.QuestionOptions AS options
-                ON options.QuestionId = questions.QuestionId
-            WHERE exam_questions.ExamId = ?
-                AND questions.QuestionId IN ({placeholders})
+            SELECT questions."QuestionId",
+                options."OptionId",
+                options."IsCorrect"
+            FROM "Exam Questions" AS exam_questions
+            INNER JOIN "Questions" AS questions
+                ON questions."QuestionId" = exam_questions."QuestionId"
+            LEFT JOIN "Question Options" AS options
+                ON options."QuestionId" = questions."QuestionId"
+            WHERE exam_questions."ExamId" = %s
+                AND questions."QuestionId" IN ({placeholders})
             """,
-            result.ExamId,
-            *question_ids
+            (result.ExamId, *question_ids)
         )
 
         valid_questions: set[int] = set()
@@ -280,26 +277,27 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
             score += int(is_correct)
             cursor.execute(
                 """
-                INSERT INTO dbo.StudentAnswers
-                    (ResultId, QuestionId, SelectedOptionId, IsCorrect, AnsweredAt)
-                VALUES (?, ?, ?, ?, SYSDATETIME())
+                INSERT INTO "Student Answers"
+                    ("ResultId", "QuestionId", "SelectedOptionId",
+                     "IsCorrect", "AnsweredAt")
+                VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
                 """,
-                result_id,
-                answer.question_id,
-                answer.selected_option_id,
-                is_correct
+                (
+                    result_id,
+                    answer.question_id,
+                    answer.selected_option_id,
+                    is_correct
+                )
             )
 
         cursor.execute(
             """
-            UPDATE dbo.ExamResults
-            SET Score = ?, CompletedAt = SYSDATETIME(),
-                DurationSeconds = ?, Status = 'Completed'
-            WHERE ResultId = ? AND Status = 'InProgress'
+            UPDATE "Exam Results"
+            SET "Score" = %s, "CompletedAt" = CURRENT_TIMESTAMP,
+                "DurationSeconds" = %s, "Status" = 'Completed'
+            WHERE "ResultId" = %s AND "Status" = 'InProgress'
             """,
-            score,
-            request.duration_seconds,
-            result_id
+            (score, request.duration_seconds, result_id)
         )
         connection.commit()
 
@@ -312,7 +310,7 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Complete exam database error:", exc)
         raise HTTPException(
@@ -335,20 +333,19 @@ def get_student_result(result_id: int, user_id: int):
         cursor.execute(
             """
             SELECT
-                result.ResultId,
-                result.UserId,
-                result.Score,
-                result.TotalQuestions,
-                result.Status,
-                result.IsReleased,
-                exams.PassMark
-            FROM dbo.ExamResults AS result
-            INNER JOIN dbo.Exams AS exams
-                ON exams.ExamId = result.ExamId
-            WHERE result.ResultId = ? AND result.UserId = ?
+                result."ResultId",
+                result."UserId",
+                result."Score",
+                result."TotalQuestions",
+                result."Status",
+                result."Isreleased",
+                exams."PassMark"
+            FROM "Exam Results" AS result
+            INNER JOIN "Exams" AS exams
+                ON exams."ExamId" = result."ExamId"
+            WHERE result."ResultId" = %s AND result."UserId" = %s
             """,
-            result_id,
-            user_id
+            (result_id, user_id)
         )
         result = cursor.fetchone()
         if result is None:
@@ -361,7 +358,7 @@ def get_student_result(result_id: int, user_id: int):
                 "is_released": False
             }
 
-        if not result.IsReleased:
+        if not result.Isreleased:
             return {
                 "result_id": result.ResultId,
                 "status": result.Status,
@@ -383,7 +380,7 @@ def get_student_result(result_id: int, user_id: int):
 
     except HTTPException:
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         print("Get student result database error:", exc)
         raise HTTPException(
             status_code=500,
@@ -407,11 +404,11 @@ def release_student_result(
         cursor = connection.cursor()
         cursor.execute(
             """
-            SELECT Status
-            FROM dbo.ExamResults
-            WHERE ResultId = ?
+            SELECT "Status"
+            FROM "Exam Results"
+            WHERE "ResultId" = %s
             """,
-            result_id
+            (result_id,)
         )
         result = cursor.fetchone()
         if result is None:
@@ -424,12 +421,11 @@ def release_student_result(
 
         cursor.execute(
             """
-            UPDATE dbo.ExamResults
-            SET IsReleased = ?
-            WHERE ResultId = ? AND Status = 'Completed'
+            UPDATE "Exam Results"
+            SET "Isreleased" = %s
+            WHERE "ResultId" = %s AND "Status" = 'Completed'
             """,
-            request.is_released,
-            result_id
+            (request.is_released, result_id)
         )
         connection.commit()
         return {
@@ -445,7 +441,7 @@ def release_student_result(
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Release exam result database error:", exc)
         raise HTTPException(
@@ -471,11 +467,12 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
         cursor = connection.cursor()
         cursor.execute(
             """
-            SELECT UserId, Status
-            FROM dbo.ExamResults WITH (UPDLOCK, ROWLOCK)
-            WHERE ResultId = ?
+            SELECT "UserId", "Status"
+            FROM "Exam Results"
+            WHERE "ResultId" = %s
+            FOR UPDATE
             """,
-            result_id
+            (result_id,)
         )
         result = cursor.fetchone()
         if result is None:
@@ -495,13 +492,20 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
 
         cursor.execute(
             """
-            UPDATE dbo.ExamResults
-            SET Status = 'Abandoned',
-                CompletedAt = SYSDATETIME(),
-                DurationSeconds = DATEDIFF(SECOND, StartedAt, SYSDATETIME())
-            WHERE ResultId = ? AND Status = 'InProgress'
+            UPDATE "Exam Results"
+            SET "Status" = 'Abandoned',
+                "CompletedAt" = CURRENT_TIMESTAMP,
+                "DurationSeconds" = GREATEST(
+                    0,
+                    EXTRACT(
+                        EPOCH FROM (
+                            CURRENT_TIMESTAMP - "StartedAt"
+                        )
+                    )::integer
+                )
+            WHERE "ResultId" = %s AND "Status" = 'InProgress'
             """,
-            result_id
+            (result_id,)
         )
         connection.commit()
         return {"result_id": result_id, "status": "Abandoned"}
@@ -509,7 +513,7 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Abandon exam database error:", exc)
         raise HTTPException(
@@ -529,30 +533,33 @@ def get_exam_results():
         cursor.execute(
             """
             SELECT
-                result.ResultId,
-                result.UserId,
-                users.FullName,
-                users.Email,
-                result.ExamId,
-                exams.ExamName,
-                topics.TopicName,
-                result.Score,
-                result.TotalQuestions,
-                exams.PassMark,
-                result.StartedAt,
-                result.CompletedAt,
-                result.DurationSeconds,
-                result.Status,
-                result.IsReleased
-            FROM dbo.ExamResults AS result
-            INNER JOIN dbo.Users AS users
-                ON users.UserId = result.UserId
-            LEFT JOIN dbo.Exams AS exams
-                ON exams.ExamId = result.ExamId
-            LEFT JOIN dbo.Topics AS topics
-                ON topics.TopicId = exams.TopicId
-            ORDER BY COALESCE(result.CompletedAt, result.StartedAt) DESC,
-                result.ResultId DESC
+                result."ResultId",
+                result."UserId",
+                users."FullName",
+                users."Email",
+                result."ExamId",
+                exams."ExamName",
+                topics."TopicName",
+                result."Score",
+                result."TotalQuestions",
+                exams."PassMark",
+                result."StartedAt",
+                result."CompletedAt",
+                result."DurationSeconds",
+                result."Status",
+                result."Isreleased"
+            FROM "Exam Results" AS result
+            INNER JOIN "Users" AS users
+                ON users."UserId" = result."UserId"
+            LEFT JOIN "Exams" AS exams
+                ON exams."ExamId" = result."ExamId"
+            LEFT JOIN "Topics" AS topics
+                ON topics."TopicId" = exams."TopicId"
+            ORDER BY COALESCE(
+                result."CompletedAt",
+                result."StartedAt"
+            ) DESC,
+                result."ResultId" DESC
             """
         )
 
@@ -560,7 +567,7 @@ def get_exam_results():
         for row in cursor.fetchall():
             total_questions = row.TotalQuestions
             percentage = (
-                row.Score * 100 / total_questions
+                float(row.Score * 100 / total_questions)
                 if total_questions
                 else 0
             )
@@ -579,19 +586,21 @@ def get_exam_results():
                 "pass_mark": (
                     float(row.PassMark) if row.PassMark is not None else None
                 ),
-                "started_at": row.StartedAt.isoformat() if row.StartedAt else None,
+                "started_at": (
+                    row.StartedAt.isoformat() if row.StartedAt else None
+                ),
                 "completed_at": (
                     row.CompletedAt.isoformat()
                     if row.CompletedAt else None
                 ),
                 "duration_seconds": row.DurationSeconds,
                 "status": row.Status,
-                "is_released": bool(row.IsReleased)
+                "is_released": bool(row.Isreleased)
             })
 
         return {"results": results}
 
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         print("Get exam results database error:", exc)
         raise HTTPException(
             status_code=500,

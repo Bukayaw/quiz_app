@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 
-const String apiBaseUrl = 'http://127.0.0.1:8000';
+final String apiBaseUrl = ApiConfig.baseUrl;
 
 class QuestionPage extends StatefulWidget {
   const QuestionPage({super.key});

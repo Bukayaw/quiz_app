@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 
 class UserRecord {
   final int userId;
@@ -60,7 +61,7 @@ class _UsersTableState extends State<UsersTable> {
 
     try {
       final response = await http
-          .get(Uri.parse('http://127.0.0.1:8000/users'))
+          .get(Uri.parse('${ApiConfig.baseUrl}/users'))
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode != 200) {

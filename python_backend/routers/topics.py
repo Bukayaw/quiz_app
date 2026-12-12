@@ -1,5 +1,4 @@
-
-import pyodbc
+import psycopg2
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
@@ -24,12 +23,12 @@ def get_topics(include_inactive: bool = Query(default=False)):
         cursor = connection.cursor()
         cursor.execute(
             """
-            SELECT TopicId, TopicName, IsActive
-            FROM dbo.Topics
-            WHERE (? = 1 OR IsActive = 1)
-            ORDER BY TopicName
+            SELECT "TopicId", "TopicName", "IsActive"
+            FROM "Topics"
+            WHERE (%s = TRUE OR "IsActive" = TRUE)
+            ORDER BY "TopicName"
             """,
-            include_inactive
+            (include_inactive,)
         )
 
         rows = cursor.fetchall()
@@ -45,7 +44,7 @@ def get_topics(include_inactive: bool = Query(default=False)):
             ]
         }
 
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         print("Get topics database error:", exc)
         raise HTTPException(
             status_code=500,
@@ -65,12 +64,11 @@ def update_topic_status(
         cursor = connection.cursor()
         cursor.execute(
             """
-            UPDATE dbo.Topics
-            SET IsActive = ?
-            WHERE TopicId = ?
+            UPDATE "Topics"
+            SET "IsActive" = %s
+            WHERE "TopicId" = %s
             """,
-            status.is_active,
-            topic_id
+            (status.is_active, topic_id)
         )
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Topic not found.")
@@ -89,7 +87,7 @@ def update_topic_status(
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Update topic status database error:", exc)
         raise HTTPException(
@@ -115,11 +113,11 @@ def create_topic(topic: CreateTopic):
         cursor = connection.cursor()
         cursor.execute(
             """
-            SELECT TopicId
-            FROM dbo.Topics
-            WHERE TopicName = ? AND IsActive = 1
+            SELECT "TopicId"
+            FROM "Topics"
+            WHERE "TopicName" = %s AND "IsActive" = TRUE
             """,
-            topic_name
+            (topic_name,)
         )
         if cursor.fetchone() is not None:
             raise HTTPException(
@@ -129,11 +127,11 @@ def create_topic(topic: CreateTopic):
 
         cursor.execute(
             """
-            INSERT INTO dbo.Topics (TopicName, IsActive)
-            OUTPUT INSERTED.TopicId
-            VALUES (?, 1)
+            INSERT INTO "Topics" ("TopicName", "IsActive")
+            VALUES (%s, TRUE)
+            RETURNING "TopicId"
             """,
-            topic_name
+            (topic_name,)
         )
         result = cursor.fetchone()
         if result is None:
@@ -152,7 +150,7 @@ def create_topic(topic: CreateTopic):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Create topic database error:", exc)
         raise HTTPException(
@@ -177,23 +175,22 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
         cursor = connection.cursor()
         cursor.execute(
             """
-            SELECT TopicId
-            FROM dbo.Topics
-            WHERE TopicId = ? AND IsActive = 1
+            SELECT "TopicId"
+            FROM "Topics"
+            WHERE "TopicId" = %s AND "IsActive" = TRUE
             """,
-            topic_id
+            (topic_id,)
         )
         if cursor.fetchone() is None:
             raise HTTPException(status_code=404, detail="Topic not found.")
 
         cursor.execute(
             """
-            SELECT TopicId
-            FROM dbo.Topics
-            WHERE TopicName = ? AND IsActive = 1 AND TopicId <> ?
+            SELECT "TopicId"
+            FROM "Topics"
+            WHERE "TopicName" = %s AND "IsActive" = TRUE AND "TopicId" <> %s
             """,
-            topic_name,
-            topic_id
+            (topic_name, topic_id)
         )
         if cursor.fetchone() is not None:
             raise HTTPException(
@@ -203,12 +200,11 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
 
         cursor.execute(
             """
-            UPDATE dbo.Topics
-            SET TopicName = ?
-            WHERE TopicId = ? AND IsActive = 1
+            UPDATE "Topics"
+            SET "TopicName" = %s
+            WHERE "TopicId" = %s AND "IsActive" = TRUE
             """,
-            topic_name,
-            topic_id
+            (topic_name, topic_id)
         )
         connection.commit()
         return {
@@ -220,7 +216,7 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Update topic database error:", exc)
         raise HTTPException(
@@ -238,11 +234,11 @@ def delete_topic(topic_id: int = Path(gt=0)):
         cursor = connection.cursor()
         cursor.execute(
             """
-            UPDATE dbo.Topics
-            SET IsActive = 0
-            WHERE TopicId = ? AND IsActive = 1
+            UPDATE "Topics"
+            SET "IsActive" = FALSE
+            WHERE "TopicId" = %s AND "IsActive" = TRUE
             """,
-            topic_id
+            (topic_id,)
         )
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Topic not found.")
@@ -253,7 +249,7 @@ def delete_topic(topic_id: int = Path(gt=0)):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Delete topic database error:", exc)
         raise HTTPException(

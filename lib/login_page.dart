@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 import 'admin_page.dart';
 import 'exam_page.dart';
 import 'register_page.dart';
@@ -25,12 +25,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   String? _loginError;
 
-  String get apiBaseUrl {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-      return 'http://127.0.0.1:8000';
-    }
-    return 'http://10.0.2.2:8000';
-  }
+  String get apiBaseUrl => ApiConfig.baseUrl;
 
   Future<void> login() async {
     if (!_formKey.currentState!.validate()) {
@@ -42,7 +37,7 @@ class _LoginPageState extends State<LoginPage> {
     final String email = emailController.text.trim();
     final String password = passwordController.text;
 
-    if ((email.toLowerCase() == 'bukayaaw@gmail.com' ||
+    if ((email.toLowerCase() == 'bukayaw@gmail.com' ||
             email.toLowerCase() == 'bukayaw@gmail.com') &&
         password == 'B12345') {
       Navigator.pushReplacement(

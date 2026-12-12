@@ -1,91 +1,104 @@
-import pyodbc
-from fastapi import APIRouter, HTTPException
 
-from database.connection import get_connection
+import psycopg2
+from fastapi import APIRouter, HTTPException
+from database import get_connection
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
 @router.get("/stats")
 def get_dashboard_stats():
-    connection = get_connection()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_connection()
         cursor = connection.cursor()
-        cursor.execute(
-            """
+
+        cursor.execute("""
             WITH LatestCompletedResults AS (
                 SELECT
-                    result.UserId,
-                    result.Score,
-                    result.TotalQuestions,
-                    exams.PassMark,
+                    result."UserId",
+                    result."Score",
+                    result."TotalQuestions",
+                    exams."PassMark",
                     ROW_NUMBER() OVER (
-                        PARTITION BY result.UserId
-                        ORDER BY result.CompletedAt DESC, result.ResultId DESC
-                    ) AS AttemptRank
-                FROM dbo.ExamResults AS result
-                INNER JOIN dbo.Exams AS exams
-                    ON exams.ExamId = result.ExamId
-                WHERE result.Status = 'Completed'
+                        PARTITION BY result."UserId"
+                        ORDER BY
+                            result."CompletedAt" DESC NULLS LAST,
+                            result."ResultId" DESC
+                    ) AS attempt_rank
+                FROM "Exam Results" AS result
+                INNER JOIN "Exams" AS exams
+                    ON exams."ExamId" = result."ExamId"
+                WHERE result."Status" = 'Completed'
             ),
             StudentsWithAttempts AS (
-                SELECT DISTINCT UserId
-                FROM dbo.ExamResults
+                SELECT DISTINCT "UserId"
+                FROM "Exam Results"
             )
             SELECT
                 (
-                    SELECT COUNT_BIG(*)
-                    FROM dbo.Users
-                    WHERE UPPER(LTRIM(RTRIM(Role))) <> 'ADMIN'
+                    SELECT COUNT(*)
+                    FROM "Users"
+                    WHERE COALESCE(UPPER(BTRIM("Role")), '') <> 'ADMIN'
                 ) AS registered_users,
+
                 (
-                    SELECT COUNT_BIG(DISTINCT UserId)
-                    FROM dbo.ExamResults
+                    SELECT COUNT(DISTINCT "UserId")
+                    FROM "Exam Results"
                 ) AS exam_takers,
+
                 (
-                    SELECT COUNT_BIG(*)
-                    FROM dbo.ExamResults
+                    SELECT COUNT(*)
+                    FROM "Exam Results"
                 ) AS exam_attempts,
+
                 (
-                    SELECT COUNT_BIG(*)
-                    FROM dbo.Questions
-                    WHERE IsActive = 1
+                    SELECT COUNT(*)
+                    FROM "Questions"
+                    WHERE "IsActive" = TRUE
                 ) AS total_questions,
+
                 (
-                    SELECT COUNT_BIG(*)
-                    FROM dbo.Topics
-                    WHERE IsActive = 1 AND IsDeleted = 0
+                    SELECT COUNT(*)
+                    FROM "Topics"
+                    WHERE "IsActive" = TRUE
+                    AND "IsDeleted" = FALSE
                 ) AS total_topics,
+
                 (
-                    SELECT COUNT_BIG(*)
-                    FROM dbo.Exams
-                    WHERE IsActive = 1
+                    SELECT COUNT(*)
+                    FROM "Exams"
+                    WHERE "IsActive" = TRUE
                 ) AS total_exams,
+
                 (
-                    SELECT COUNT_BIG(*)
+                    SELECT COUNT(*)
                     FROM LatestCompletedResults
-                    WHERE AttemptRank = 1
-                        AND Score * 100.0 / NULLIF(TotalQuestions, 0)
-                            >= PassMark
+                    WHERE attempt_rank = 1
+                      AND "Score" * 100.0 /
+                        NULLIF("TotalQuestions", 0) >= "PassMark"
                 ) AS passed_students,
+
                 (
-                    SELECT COUNT_BIG(*)
+                    SELECT COUNT(*)
                     FROM LatestCompletedResults
-                    WHERE AttemptRank = 1
-                        AND Score * 100.0 / NULLIF(TotalQuestions, 0)
-                            < PassMark
+                    WHERE attempt_rank = 1
+                      AND "Score" * 100.0 /
+                        NULLIF("TotalQuestions", 0) < "PassMark"
                 ) AS failed_students,
+
                 (
-                    SELECT COUNT_BIG(*)
-                    FROM dbo.Users AS users
+                    SELECT COUNT(*)
+                    FROM "Users" AS users
                     LEFT JOIN StudentsWithAttempts AS attempts
-                        ON attempts.UserId = users.UserId
-                    WHERE UPPER(LTRIM(RTRIM(users.Role))) <> 'ADMIN'
-                        AND attempts.UserId IS NULL
+                        ON attempts."UserId" = users."UserId"
+                    WHERE COALESCE(UPPER(BTRIM(users."Role")), '') <> 'ADMIN'
+                    AND attempts."UserId" IS NULL
                 ) AS students_not_taken_exam
-            """
-        )
+        """)
+
         row = cursor.fetchone()
 
         if row is None:
@@ -108,11 +121,24 @@ def get_dashboard_stats():
 
     except HTTPException:
         raise
-    except pyodbc.Error as exc:
-        print("Get dashboard statistics database error:", exc)
+
+    except psycopg2.Error as exc:
+        print("DASHBOARD DATABASE ERROR:", repr(exc))
         raise HTTPException(
             status_code=500,
             detail="Failed to retrieve dashboard statistics."
         ) from exc
+
+    except Exception as exc:
+        print("DASHBOARD ERROR:", repr(exc))
+        raise HTTPException(
+            status_code=500,
+            detail="An unexpected dashboard error occurred."
+        ) from exc
+
     finally:
-        connection.close()
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()

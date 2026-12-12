@@ -1,5 +1,4 @@
-
-import pyodbc
+import psycopg2
 from fastapi import APIRouter, HTTPException, Path
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from passlib.context import CryptContext
@@ -71,45 +70,41 @@ def register(user: RegisterUser):
 
     try:
         cursor = connection.cursor()
-        cursor.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
 
         cursor.execute(
             """
-            SELECT UserId
-            FROM dbo.Users
-            WHERE LOWER(LTRIM(RTRIM(Email))) = ?
-                OR LTRIM(RTRIM(Phone)) = ?
+            SELECT "UserId"
+            FROM "Users"
+            WHERE LOWER(TRIM("Email")) = %s
+               OR TRIM("Phone") = %s
             """,
-            user.email,
-            user.phone
+            (user.email, user.phone),
         )
 
         if cursor.fetchone():
             raise HTTPException(
                 status_code=409,
-                detail="This email or phone number is already registered."
+                detail="This email or phone number is already registered.",
             )
 
         password_hash = pwd_context.hash(user.password)
 
         cursor.execute(
             """
-            SET NOCOUNT ON;
-            INSERT INTO dbo.Users
-                (FullName, Region, Address, Role, Phone, Email, PasswordHash)
-            VALUES (?, ?, ?, ?, ?, ?, ?);
-
-            SELECT UserId, CreatedAt
-            FROM dbo.Users
-            WHERE UserId = SCOPE_IDENTITY();
+            INSERT INTO "Users"
+                ("FullName", "Region", "Address", "Role", "Phone", "Email", "password")
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING "UserId", "CreatedAt"
             """,
-            user.full_name,
-            user.region,
-            user.address,
-            "User",
-            user.phone,
-            user.email,
-            password_hash
+            (
+                user.full_name,
+                user.region,
+                user.address,
+                "User",
+                user.phone,
+                user.email,
+                password_hash,
+            ),
         )
 
         result = cursor.fetchone()
@@ -117,7 +112,7 @@ def register(user: RegisterUser):
         if result is None:
             raise HTTPException(
                 status_code=500,
-                detail="Registration did not return the new user record."
+                detail="Registration did not return the new user record.",
             )
 
         user_id, created_at = result
@@ -132,24 +127,24 @@ def register(user: RegisterUser):
             "role": "User",
             "phone": user.phone,
             "email": user.email,
-            "created_at": created_at.isoformat() if created_at else None
+            "created_at": created_at.isoformat() if created_at else None,
         }
 
     except HTTPException:
         connection.rollback()
         raise
 
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Registration database error:", exc)
-        if "2601" in str(exc) or "2627" in str(exc):
+        if getattr(exc, "pgcode", None) in {"23505"}:
             raise HTTPException(
                 status_code=409,
-                detail="This email or phone number is already registered."
+                detail="This email or phone number is already registered.",
             ) from exc
         raise HTTPException(
             status_code=500,
-            detail=f"Database error while saving the user: {exc}"
+            detail=f"Database error while saving the user: {exc}",
         )
 
     finally:
@@ -166,11 +161,11 @@ def login(user: LoginUser):
 
         cursor.execute(
             """
-            SELECT UserId, FullName, Email, PasswordHash, Role
-            FROM dbo.Users
-            WHERE LOWER(LTRIM(RTRIM(Email))) = ?
+            SELECT "UserId", "FullName", "Email", "password", "Role"
+            FROM "Users"
+            WHERE LOWER(TRIM("Email")) = %s
             """,
-            str(user.email).strip().lower()
+            (str(user.email).strip().lower(),)
         )
 
         result = cursor.fetchone()
@@ -181,7 +176,7 @@ def login(user: LoginUser):
                 detail="This email is not registered. Please sign up first."
             )
 
-        if not pwd_context.verify(user.password, result.PasswordHash):
+        if not pwd_context.verify(user.password, result.password):
             raise HTTPException(
                 status_code=401,
                 detail="Incorrect password."
@@ -198,7 +193,7 @@ def login(user: LoginUser):
     except HTTPException:
         raise
 
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         print("Login database error:", exc)
         raise HTTPException(
             status_code=500,
@@ -216,9 +211,9 @@ def get_users():
         cursor = connection.cursor()
 
         cursor.execute("""
-            SELECT UserId, FullName, Region, Address, Role, Phone, Email
-            FROM dbo.Users
-            ORDER BY UserId DESC
+            SELECT "UserId", "FullName", "Region", "Address", "Role", "Phone", "Email"
+            FROM "Users"
+            ORDER BY "UserId" DESC
         """)
 
         rows = cursor.fetchall()
@@ -257,25 +252,27 @@ def update_user(user: UpdateUser, user_id: int = Path(gt=0)):
         cursor = connection.cursor()
         cursor.execute(
             """
-            SELECT UserId
-            FROM dbo.Users
-            WHERE UserId = ?
+            SELECT "UserId"
+            FROM "Users"
+            WHERE "UserId" = %s
             """,
-            user_id
+            (user_id,)
         )
         if cursor.fetchone() is None:
             raise HTTPException(status_code=404, detail="User not found.")
 
         cursor.execute(
             """
-            SELECT UserId
-            FROM dbo.Users
-            WHERE (LOWER(LTRIM(RTRIM(Email))) = ?
-                OR LTRIM(RTRIM(Phone)) = ?) AND UserId <> ?
+            SELECT "UserId"
+            FROM "Users"
+            WHERE (LOWER(TRIM("Email")) = %s
+                OR TRIM("Phone") = %s) AND "UserId" <> %s
             """,
-            str(user.email).strip().lower(),
-            user.phone.strip(),
-            user_id
+            (
+                str(user.email).strip().lower(),
+                user.phone.strip(),
+                user_id
+            )
         )
         if cursor.fetchone() is not None:
             raise HTTPException(
@@ -285,18 +282,20 @@ def update_user(user: UpdateUser, user_id: int = Path(gt=0)):
 
         cursor.execute(
             """
-            UPDATE dbo.Users
-            SET FullName = ?, Region = ?, Address = ?, Role = ?,
-                Phone = ?, Email = ?
-            WHERE UserId = ?
+            UPDATE "Users"
+            SET "FullName" = %s, "Region" = %s, "Address" = %s, "Role" = %s,
+                "Phone" = %s, "Email" = %s
+            WHERE "UserId" = %s
             """,
-            user.full_name.strip(),
-            user.region.strip(),
-            user.address.strip(),
-            user.role.strip(),
-            user.phone.strip(),
-            str(user.email).strip().lower(),
-            user_id
+            (
+                user.full_name.strip(),
+                user.region.strip(),
+                user.address.strip(),
+                user.role.strip(),
+                user.phone.strip(),
+                str(user.email).strip().lower(),
+                user_id
+            )
         )
         connection.commit()
         return {"message": "User updated successfully"}
@@ -304,7 +303,7 @@ def update_user(user: UpdateUser, user_id: int = Path(gt=0)):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Update user database error:", exc)
         raise HTTPException(
@@ -322,8 +321,8 @@ def delete_user(user_id: int = Path(gt=0)):
     try:
         cursor = connection.cursor()
         cursor.execute(
-            "DELETE FROM dbo.Users WHERE UserId = ?",
-            user_id
+            'DELETE FROM "Users" WHERE "UserId" = %s',
+            (user_id,)
         )
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="User not found.")
@@ -334,7 +333,7 @@ def delete_user(user_id: int = Path(gt=0)):
     except HTTPException:
         connection.rollback()
         raise
-    except pyodbc.Error as exc:
+    except psycopg2.Error as exc:
         connection.rollback()
         print("Delete user database error:", exc)
         if "547" in str(exc):

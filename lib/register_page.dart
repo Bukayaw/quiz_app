@@ -223,13 +223,49 @@ class _RegisterPageState extends State<RegisterPage> {
     Widget? prefix,
     Widget? suffix,
   }) {
+    const Color borderColor = Color(0xFFB8C5D3);
+
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixIcon: prefix,
       suffixIcon: suffix,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      isDense: true,
+      labelStyle: const TextStyle(color: Color(0xFF52657D), fontSize: 13),
+      floatingLabelStyle: const TextStyle(
+        color: Color(0xFF087F79),
+        fontSize: 13,
+      ),
+      hintStyle: const TextStyle(
+        color: Color(0xFF68788D),
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+      ),
+      prefixIconColor: const Color(0xFF087F79),
+      suffixIconColor: const Color(0xFF52657D),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(3),
+        borderSide: const BorderSide(color: borderColor, width: 0.8),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(3),
+        borderSide: const BorderSide(color: borderColor, width: 0.8),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(3),
+        borderSide: const BorderSide(color: Color(0xFF087F79), width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(3),
+        borderSide: const BorderSide(color: Color(0xFFFF9B9B)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(3),
+        borderSide: const BorderSide(color: Color(0xFFFF9B9B), width: 1),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
     );
   }
 
@@ -252,6 +288,8 @@ class _RegisterPageState extends State<RegisterPage> {
       obscureText: obscureText,
       maxLength: maxLength,
       validator: validator,
+      style: const TextStyle(color: Color(0xFF17384B)),
+      cursorColor: const Color(0xFF35D5C0),
       decoration: fieldDecoration(
         label,
         hint: hint,
@@ -264,214 +302,404 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('User Registration'), centerTitle: true),
+      backgroundColor: const Color(0xFFE5EBEE),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Card(
-                elevation: 3,
-                child: Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Icon(
-                          Icons.person_add_alt_1,
-                          size: 58,
-                          color: Colors.blue,
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Create Account',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Enter your information below',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        buildTextField(
-                          controller: nameController,
-                          label: 'Full Name',
-                          hint: 'Enter your full name',
-                          prefix: const Icon(Icons.person_outline),
-                          validator: validateName,
-                        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final bool isWide = constraints.maxWidth >= 800;
+            final double minHeight = constraints.maxHeight > 40
+                ? constraints.maxHeight - 40
+                : 0;
 
-                        const SizedBox(height: 16),
-
-                        buildTextField(
-                          controller: regionController,
-                          label: 'Region',
-                          hint: 'Enter your region',
-                          prefix: const Icon(Icons.map_outlined),
-                          validator: validateRegion,
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        buildTextField(
-                          controller: addressController,
-                          label: 'Address',
-                          hint: 'Enter your address',
-                          prefix: const Icon(Icons.location_on_outlined),
-                          validator: validateAddress,
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        buildTextField(
-                          controller: phoneController,
-                          label: 'Phone Number',
-                          hint: '912345678',
-                          prefix: const Padding(
-                            padding: EdgeInsets.only(left: 12, right: 8),
-                            child: Center(
-                              widthFactor: 1,
-                              child: Text(
-                                '+251',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ),
-                          ),
-                          keyboardType: TextInputType.phone,
-                          maxLength: 9,
-                          validator: validatePhone,
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        buildTextField(
-                          controller: emailController,
-                          label: 'Email',
-                          hint: 'example@email.com',
-                          prefix: const Icon(Icons.email_outlined),
-                          keyboardType: TextInputType.emailAddress,
-                          validator: validateEmail,
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        buildTextField(
-                          controller: passwordController,
-                          label: 'Password',
-                          prefix: const Icon(Icons.lock_outline),
-                          obscureText: obscurePassword,
-                          suffix: IconButton(
-                            onPressed: () {
-                              setState(() {
-                                obscurePassword = !obscurePassword;
-                              });
-                            },
-                            icon: Icon(
-                              obscurePassword
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                            ),
-                          ),
-                          validator: validatePassword,
-                        ),
-
-                        // const SizedBox(height: 16),
-                        // const ListTile(
-                        //   contentPadding: EdgeInsets.zero,
-                        //   leading: Icon(Icons.access_time),
-                        //   title: Text('Created At'),
-                        //   subtitle: Text(
-                        //     'Automatically recorded by SQL Server',
-                        //   ),
-                        // ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          height: 50,
-                          child: ElevatedButton(
-                            onPressed: isLoading ? null : registerUser,
-                            child: isLoading
-                                ? const SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text(
-                                    'Register',
-                                    style: TextStyle(fontSize: 16),
-                                  ),
-                          ),
-                        ),
-
-                        if (registrationMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: registrationSucceeded
-                                  ? Colors.green.shade50
-                                  : Colors.red.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: registrationSucceeded
-                                    ? Colors.green
-                                    : Colors.red,
-                              ),
-                            ),
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 1000,
+                    minHeight: minHeight,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: isWide
+                        ? IntrinsicHeight(
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Icon(
-                                  registrationSucceeded
-                                      ? Icons.check_circle
-                                      : Icons.error,
-                                  color: registrationSucceeded
-                                      ? Colors.green.shade700
-                                      : Colors.red.shade700,
+                                const Expanded(
+                                  flex: 5,
+                                  child: _RegisterBrandPanel(),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    registrationMessage!,
-                                    style: TextStyle(
-                                      color: registrationSucceeded
-                                          ? Colors.green.shade900
-                                          : Colors.red.shade900,
-                                    ),
-                                  ),
-                                ),
+                                Expanded(flex: 5, child: _buildFormPanel()),
                               ],
                             ),
+                          )
+                        : Column(
+                            children: [
+                              const SizedBox(
+                                height: 210,
+                                child: _RegisterBrandPanel(compact: true),
+                              ),
+                              _buildFormPanel(),
+                            ],
                           ),
-                        ],
-
-                        const SizedBox(height: 12),
-
-                        TextButton(
-                          onPressed: isLoading
-                              ? null
-                              : () => Navigator.pop(context),
-                          child: const Text('Back to Previous Page'),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
+
+  Widget _buildFormPanel() {
+    return Container(
+      color: const Color(0xFF263B61),
+      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 16),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'REGISTER',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 2.4,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              "IT'S COMPLETELY FREE",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF64BFD0),
+                fontSize: 9,
+                letterSpacing: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            buildTextField(
+              controller: nameController,
+              label: 'Full Name',
+              hint: 'NAME',
+              validator: validateName,
+            ),
+            const SizedBox(height: 6),
+            buildTextField(
+              controller: regionController,
+              label: 'Region',
+              hint: 'USERNAME',
+              validator: validateRegion,
+            ),
+            const SizedBox(height: 6),
+            buildTextField(
+              controller: addressController,
+              label: 'Address',
+              hint: 'ADDRESS',
+              validator: validateAddress,
+            ),
+            const SizedBox(height: 6),
+            buildTextField(
+              controller: phoneController,
+              label: 'Phone Number',
+              hint: 'PHONE',
+              keyboardType: TextInputType.phone,
+              maxLength: 9,
+              validator: validatePhone,
+            ),
+            const SizedBox(height: 6),
+            buildTextField(
+              controller: emailController,
+              label: 'Email',
+              hint: 'EMAIL',
+              keyboardType: TextInputType.emailAddress,
+              validator: validateEmail,
+            ),
+            const SizedBox(height: 6),
+            buildTextField(
+              controller: passwordController,
+              label: 'Password',
+              hint: 'PASSWORD',
+              obscureText: obscurePassword,
+              suffix: IconButton(
+                onPressed: () {
+                  setState(() {
+                    obscurePassword = !obscurePassword;
+                  });
+                },
+                icon: Icon(
+                  obscurePassword ? Icons.visibility : Icons.visibility_off,
+                ),
+              ),
+              validator: validatePassword,
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 40,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : registerUser,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF38CFC2),
+                  foregroundColor: const Color(0xFF17384B),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                child: isLoading
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF17384B),
+                        ),
+                      )
+                    : const Text(
+                        'CREATE ACCOUNT',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1,
+                        ),
+                      ),
+              ),
+            ),
+            if (registrationMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: registrationSucceeded
+                      ? const Color(0xFF234E54)
+                      : const Color(0xFF5A3945),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: registrationSucceeded
+                        ? const Color(0xFF35D5C0)
+                        : const Color(0xFFE88B91),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      registrationSucceeded ? Icons.check_circle : Icons.error,
+                      color: registrationSucceeded
+                          ? const Color(0xFF35D5C0)
+                          : const Color(0xFFFFA0A5),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        registrationMessage!,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: isLoading ? null : () => Navigator.pop(context),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF35D5C0),
+              ),
+              child: const Text('Back to Previous Page'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RegisterBrandPanel extends StatelessWidget {
+  const _RegisterBrandPanel({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3DD6C4), Color(0xFF69D7E5)],
+        ),
+      ),
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _BrandWavePainter())),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: compact ? 132 : 174,
+                  height: compact ? 132 : 174,
+                  child: Stack(
+                    children: [
+                      ClipPath(
+                        clipper: _HexagonClipper(),
+                        child: const ColoredBox(color: Color(0xFF19C9B2)),
+                      ),
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: ClipPath(
+                            clipper: _HexagonClipper(),
+                            child: const ColoredBox(
+                              color: Color(0xFF30435C),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'COMPANY',
+                                    style: TextStyle(
+                                      color: Color(0xFF35D5C0),
+                                      fontSize: 13,
+                                      letterSpacing: 2,
+                                    ),
+                                  ),
+                                  Text(
+                                    'LOGO',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 2,
+                                    ),
+                                  ),
+                                  Text(
+                                    'NAME',
+                                    style: TextStyle(
+                                      color: Color(0xFF35D5C0),
+                                      fontSize: 13,
+                                      letterSpacing: 2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!compact) ...[
+                  const SizedBox(height: 24),
+                  const Text(
+                    'CREATE YOUR ACCOUNT',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF174A56),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrandWavePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final whitePaint = Paint()
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.42);
+    final palePaint = Paint()
+      ..color = const Color(0xFFBEEFE7).withValues(alpha: 0.28);
+
+    final topWave = Path()
+      ..moveTo(0, size.height * 0.08)
+      ..cubicTo(
+        size.width * 0.24,
+        size.height * 0.02,
+        size.width * 0.62,
+        size.height * 0.34,
+        size.width * 0.96,
+        size.height * 0.18,
+      )
+      ..cubicTo(
+        size.width * 0.72,
+        size.height * 0.28,
+        size.width * 0.48,
+        size.height * 0.45,
+        size.width * 0.86,
+        size.height * 0.52,
+      )
+      ..cubicTo(
+        size.width * 0.46,
+        size.height * 0.62,
+        size.width * 0.28,
+        size.height * 0.32,
+        0,
+        size.height * 0.48,
+      )
+      ..close();
+
+    final bottomWave = Path()
+      ..moveTo(size.width * 0.05, size.height)
+      ..cubicTo(
+        size.width * 0.14,
+        size.height * 0.70,
+        size.width * 0.52,
+        size.height * 0.92,
+        size.width * 0.46,
+        size.height * 0.68,
+      )
+      ..cubicTo(
+        size.width * 0.72,
+        size.height * 0.78,
+        size.width * 0.66,
+        size.height,
+        size.width,
+        size.height,
+      )
+      ..close();
+
+    canvas.drawPath(topWave, whitePaint);
+    canvas.drawPath(bottomWave, palePaint);
+
+    canvas.drawCircle(
+      Offset(size.width * 0.84, size.height * 0.86),
+      size.width * 0.15,
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.38),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HexagonClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    return Path()
+      ..moveTo(size.width * 0.25, 0)
+      ..lineTo(size.width * 0.75, 0)
+      ..lineTo(size.width, size.height * 0.5)
+      ..lineTo(size.width * 0.75, size.height)
+      ..lineTo(size.width * 0.25, size.height)
+      ..lineTo(0, size.height * 0.5)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

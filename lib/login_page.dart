@@ -52,7 +52,7 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final response = await http
           .post(
-            Uri.parse('$apiBaseUrl/users/login'),
+            Uri.parse('${ApiConfig.baseUrl}/users/login'),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',

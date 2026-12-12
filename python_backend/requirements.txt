@@ -4,3 +4,4 @@ pydantic[email]==2.14.1
 psycopg[binary]==3.3.9
 passlib==1.7.4
 bcrypt==4.1.2
+pyodbc==5.4.2

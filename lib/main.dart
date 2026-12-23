@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'home_page.dart';
+//import 'home_page.dart';
+import 'login_page.dart';
 
 void main() {
   runApp(const QuizApp());
@@ -14,7 +15,7 @@ class QuizApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Quiz App',
       theme: ThemeData(useMaterial3: true),
-      home: const HomePage(),
+      home: const LoginPage(),
     );
   }
 }

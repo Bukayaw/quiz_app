@@ -14,6 +14,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
 
   final nameController = TextEditingController();
+  final ageController = TextEditingController();
   final regionController = TextEditingController();
   final addressController = TextEditingController();
   final phoneController = TextEditingController();
@@ -22,6 +23,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool isLoading = false;
   bool obscurePassword = true;
+  String? gender;
   String? registrationMessage;
   bool registrationSucceeded = false;
 
@@ -35,6 +37,7 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   void dispose() {
     nameController.dispose();
+    ageController.dispose();
     regionController.dispose();
     addressController.dispose();
     phoneController.dispose();
@@ -56,6 +59,16 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if (!RegExp(r'^[a-zA-Z ]+$').hasMatch(name)) {
       return 'Use English letters and spaces only';
+    }
+
+    return null;
+  }
+
+  String? validateAge(String? value) {
+    final age = int.tryParse(value?.trim() ?? '');
+
+    if (age == null || age < 1 || age > 120) {
+      return 'Enter an age between 1 and 120';
     }
 
     return null;
@@ -129,7 +142,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if (!_formKey.currentState!.validate()) {
       setState(() {
-        registrationMessage = 'Please correct the highlighted fields.';
+        registrationMessage =
+            'Please enter the correct values for the highlighted fields.';
       });
       return;
     }
@@ -146,6 +160,8 @@ class _RegisterPageState extends State<RegisterPage> {
             },
             body: jsonEncode({
               'full_name': nameController.text.trim(),
+              'gender': gender,
+              'age': int.parse(ageController.text.trim()),
               'region': regionController.text.trim(),
               'address': addressController.text.trim(),
               'phone': '+251${phoneController.text.trim()}',
@@ -171,6 +187,7 @@ class _RegisterPageState extends State<RegisterPage> {
         // Clear the form after successful registration.
         _formKey.currentState!.reset();
         nameController.clear();
+        ageController.clear();
         regionController.clear();
         addressController.clear();
         phoneController.clear();
@@ -178,6 +195,7 @@ class _RegisterPageState extends State<RegisterPage> {
         passwordController.clear();
 
         setState(() {
+          gender = null;
           obscurePassword = true;
           registrationSucceeded = true;
           registrationMessage =
@@ -360,8 +378,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Widget _buildFormPanel() {
     return Container(
-      color: const Color(0xFF263B61),
-      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 16),
+      color: const Color.fromARGB(255, 172, 196, 243),
+      padding: const EdgeInsets.symmetric(horizontal: 45, vertical: 45),
       child: Form(
         key: _formKey,
         child: Column(
@@ -387,49 +405,74 @@ class _RegisterPageState extends State<RegisterPage> {
                 letterSpacing: 1.4,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             buildTextField(
               controller: nameController,
               label: 'Full Name',
-              hint: 'NAME',
+              hint: 'Please enter your full name',
               validator: validateName,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: gender,
+              decoration: fieldDecoration('Gender'),
+              items: const [
+                DropdownMenuItem(value: 'Male', child: Text('Male')),
+                DropdownMenuItem(value: 'Female', child: Text('Female')),
+                DropdownMenuItem(value: 'Other', child: Text('Other')),
+                DropdownMenuItem(
+                  value: 'Prefer not to say',
+                  child: Text('Prefer not to say'),
+                ),
+              ],
+              onChanged: (value) => setState(() => gender = value),
+              validator: (value) =>
+                  value == null ? 'Please select your gender' : null,
+            ),
+            const SizedBox(height: 16),
+            buildTextField(
+              controller: ageController,
+              label: 'Age',
+              hint: 'Enter your age',
+              keyboardType: TextInputType.number,
+              validator: validateAge,
+            ),
+            const SizedBox(height: 16),
             buildTextField(
               controller: regionController,
               label: 'Region',
-              hint: 'USERNAME',
+              hint: 'Please enter your region',
               validator: validateRegion,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
             buildTextField(
               controller: addressController,
               label: 'Address',
-              hint: 'ADDRESS',
+              hint: 'Please enter your address',
               validator: validateAddress,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
             buildTextField(
               controller: phoneController,
               label: 'Phone Number',
-              hint: 'PHONE',
+              hint: 'Please enter your phone number',
               keyboardType: TextInputType.phone,
               maxLength: 9,
               validator: validatePhone,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
             buildTextField(
               controller: emailController,
               label: 'Email',
-              hint: 'EMAIL',
+              hint: 'Please enter your email',
               keyboardType: TextInputType.emailAddress,
               validator: validateEmail,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
             buildTextField(
               controller: passwordController,
               label: 'Password',
-              hint: 'PASSWORD',
+              hint: 'Please enter your password',
               obscureText: obscurePassword,
               suffix: IconButton(
                 onPressed: () {
@@ -443,7 +486,7 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               validator: validatePassword,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             SizedBox(
               height: 40,
               child: ElevatedButton(
@@ -513,7 +556,7 @@ class _RegisterPageState extends State<RegisterPage> {
             TextButton(
               onPressed: isLoading ? null : () => Navigator.pop(context),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF35D5C0),
+                foregroundColor: const Color.fromARGB(255, 67, 14, 240),
               ),
               child: const Text('Back to Previous Page'),
             ),

@@ -26,6 +26,8 @@ class _UserListPageState extends State<UserListPage> {
   final List<String> columns = [
     'Stu_Id',
     'Full Name',
+    'Gender',
+    'Age',
     'Region',
     'Address',
     'Role',
@@ -116,6 +118,16 @@ class _UserListPageState extends State<UserListPage> {
             ? ''
             : getValue(user, 'region', 'Region'),
       ),
+      'gender': TextEditingController(
+        text: getValue(user, 'gender', 'Gender') == '—'
+            ? ''
+            : getValue(user, 'gender', 'Gender'),
+      ),
+      'age': TextEditingController(
+        text: getValue(user, 'age', 'Age') == '—'
+            ? ''
+            : getValue(user, 'age', 'Age'),
+      ),
       'address': TextEditingController(
         text: getValue(user, 'address', 'Address') == '—'
             ? ''
@@ -159,10 +171,14 @@ class _UserListPageState extends State<UserListPage> {
                         controller: entry.value,
                         keyboardType: entry.key == 'email'
                             ? TextInputType.emailAddress
+                            : entry.key == 'age'
+                            ? TextInputType.number
                             : TextInputType.text,
                         decoration: InputDecoration(
                           labelText: switch (entry.key) {
                             'full_name' => 'Full name',
+                            'gender' => 'Gender',
+                            'age' => 'Age',
                             'region' => 'Region',
                             'address' => 'Address',
                             'role' => 'Role',
@@ -199,6 +215,13 @@ class _UserListPageState extends State<UserListPage> {
                         });
                         return;
                       }
+                      final age = int.tryParse(payload['age']!);
+                      if (age == null || age < 1 || age > 120) {
+                        setDialogState(() {
+                          formError = 'Enter an age between 1 and 120.';
+                        });
+                        return;
+                      }
 
                       setDialogState(() {
                         saving = true;
@@ -210,7 +233,7 @@ class _UserListPageState extends State<UserListPage> {
                             .put(
                               Uri.parse('$apiUrl/$userId'),
                               headers: {'Content-Type': 'application/json'},
-                              body: jsonEncode(payload),
+                              body: jsonEncode({...payload, 'age': age}),
                             )
                             .timeout(const Duration(seconds: 15));
                         if (response.statusCode != 200) {
@@ -357,6 +380,8 @@ class _UserListPageState extends State<UserListPage> {
     final values = [
       getValue(user, 'user_id', 'UserId'),
       getValue(user, 'full_name', 'FullName'),
+      getValue(user, 'gender', 'Gender'),
+      getValue(user, 'age', 'Age'),
       getValue(user, 'region', 'Region'),
       getValue(user, 'address', 'Address'),
       getValue(user, 'role', 'Role'),
@@ -487,7 +512,7 @@ class _UserListPageState extends State<UserListPage> {
                 : SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SizedBox(
-                      width: 1150,
+                      width: 1380,
                       height: double.infinity,
                       child: Column(
                         children: [

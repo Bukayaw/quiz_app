@@ -169,15 +169,16 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  child: IconButton(
-                    onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    tooltip: 'Back',
-                  ),
-                ),
+
+                // Positioned(
+                //   top: 4,
+                //   left: 4,s
+                //   child: IconButton(
+                //     onPressed: () => Navigator.maybePop(context),
+                //     icon: const Icon(Icons.arrow_back, color: Colors.white),
+                //     tooltip: 'Back',
+                //   ),
+                // ),
                 Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(24, 56, 24, 24),
@@ -192,12 +193,7 @@ class _LoginPageState extends State<LoginPage> {
                                 const Expanded(
                                   flex: 6,
                                   child: Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      56,
-                                      40,
-                                      40,
-                                      40,
-                                    ),
+                                    padding: EdgeInsets.fromLTRB(5, 5, 20, 90),
                                     child: _WelcomeContent(),
                                   ),
                                 ),
@@ -234,8 +230,8 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     return Container(
-      margin: const EdgeInsets.all(18),
-      padding: const EdgeInsets.all(32),
+      margin: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(45),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -420,7 +416,7 @@ class _WelcomeContent extends StatelessWidget {
           : CrossAxisAlignment.start,
       children: [
         Text(
-          'WELCOME',
+          'WELL COME TO LOGIN PAGE',
           textAlign: compact ? TextAlign.center : TextAlign.start,
           style: const TextStyle(
             color: Colors.white,
@@ -431,7 +427,7 @@ class _WelcomeContent extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'YOUR HEADLINE NAME',
+          'If you have an account please enter your email and password to sign in. if you don\'t have an account, please sign up to create one.',
           textAlign: compact ? TextAlign.center : TextAlign.start,
           style: const TextStyle(
             color: Color(0xFFD9EEFF),
@@ -444,7 +440,7 @@ class _WelcomeContent extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Text(
-            'Sign in to continue to your account and access everything you need.',
+            'Completing the registration process is mandatory to access all available features and services',
             textAlign: compact ? TextAlign.center : TextAlign.start,
             style: const TextStyle(
               color: Color(0xFFD7E9F8),

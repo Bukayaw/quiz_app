@@ -5,12 +5,22 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 class RegisterUser(BaseModel):
     full_name: str = Field(min_length=6, max_length=100)
+    gender: str = Field(min_length=1, max_length=50)
+    age: int = Field(ge=1, le=120)
     region: str = Field(min_length=4, max_length=100)
     address: str = Field(min_length=4, max_length=200)
     role: str = "User"
     phone: str
     email: EmailStr
     password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("gender")
+    @classmethod
+    def validate_gender(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Gender must not be empty.")
+        return value
 
     @field_validator("full_name")
     @classmethod

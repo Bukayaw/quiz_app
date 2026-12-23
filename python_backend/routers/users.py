@@ -14,12 +14,22 @@ pwd_context = CryptContext(
 # Request model for registration
 class RegisterUser(BaseModel):
     full_name: str = Field(min_length=2, max_length=150)
+    gender: str = Field(min_length=1, max_length=50)
+    age: int = Field(ge=1, le=120)
     region: str = Field(min_length=1, max_length=100)
     address: str = Field(min_length=1, max_length=250)
     role: str = Field(default="User", max_length=50)
     phone: str = Field(min_length=7, max_length=20)
     email: EmailStr
     password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("gender")
+    @classmethod
+    def normalize_gender(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Gender must not be empty.")
+        return value
 
     @field_validator("email")
     @classmethod
@@ -57,11 +67,21 @@ class LoginUser(BaseModel):
 
 class UpdateUser(BaseModel):
     full_name: str = Field(min_length=2, max_length=150)
+    gender: str = Field(min_length=1, max_length=50)
+    age: int = Field(ge=1, le=120)
     region: str = Field(min_length=1, max_length=100)
     address: str = Field(min_length=1, max_length=250)
     role: str = Field(max_length=50)
     phone: str = Field(min_length=7, max_length=20)
     email: EmailStr
+
+    @field_validator("gender")
+    @classmethod
+    def normalize_gender(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Gender must not be empty.")
+        return value
 
 
 # Register user
@@ -96,14 +116,16 @@ def register(user: RegisterUser):
             """
             SET NOCOUNT ON;
             INSERT INTO dbo.Users
-                (FullName, Region, Address, Role, Phone, Email, PasswordHash)
-            VALUES (?, ?, ?, ?, ?, ?, ?);
+                (FullName, Gender, Age, Region, Address, Role, Phone, Email, PasswordHash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
             SELECT UserId, CreatedAt
             FROM dbo.Users
             WHERE UserId = SCOPE_IDENTITY();
             """,
             user.full_name,
+            user.gender,
+            user.age,
             user.region,
             user.address,
             "User",
@@ -127,6 +149,8 @@ def register(user: RegisterUser):
             "message": "Registration successful",
             "user_id": user_id,
             "full_name": user.full_name,
+            "gender": user.gender,
+            "age": user.age,
             "region": user.region,
             "address": user.address,
             "role": "User",
@@ -166,7 +190,7 @@ def login(user: LoginUser):
 
         cursor.execute(
             """
-            SELECT UserId, FullName, Email, PasswordHash, Role
+            SELECT UserId, FullName, Gender, Age, Email, PasswordHash, Role
             FROM dbo.Users
             WHERE LOWER(LTRIM(RTRIM(Email))) = ?
             """,
@@ -191,6 +215,8 @@ def login(user: LoginUser):
             "message": "Login successful",
             "user_id": result.UserId,
             "full_name": result.FullName,
+            "gender": result.Gender,
+            "age": result.Age,
             "email": result.Email,
             "role": result.Role
         }
@@ -216,7 +242,7 @@ def get_users():
         cursor = connection.cursor()
 
         cursor.execute("""
-            SELECT UserId, FullName, Region, Address, Role, Phone, Email
+            SELECT UserId, FullName, Gender, Age, Region, Address, Role, Phone, Email
             FROM dbo.Users
             ORDER BY UserId DESC
         """)
@@ -228,6 +254,8 @@ def get_users():
                 {
                     "user_id": row.UserId,
                     "full_name": row.FullName,
+                    "gender": row.Gender,
+                    "age": row.Age,
                     "region": row.Region,
                     "address": row.Address,
                     "role": row.Role,
@@ -286,11 +314,13 @@ def update_user(user: UpdateUser, user_id: int = Path(gt=0)):
         cursor.execute(
             """
             UPDATE dbo.Users
-            SET FullName = ?, Region = ?, Address = ?, Role = ?,
+            SET FullName = ?, Gender = ?, Age = ?, Region = ?, Address = ?, Role = ?,
                 Phone = ?, Email = ?
             WHERE UserId = ?
             """,
             user.full_name.strip(),
+            user.gender,
+            user.age,
             user.region.strip(),
             user.address.strip(),
             user.role.strip(),

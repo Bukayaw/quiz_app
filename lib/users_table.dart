@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 class UserRecord {
   final int userId;
   final String fullName;
+  final String gender;
+  final int? age;
   final String region;
   final String address;
   final String role;
@@ -14,6 +16,8 @@ class UserRecord {
   UserRecord({
     required this.userId,
     required this.fullName,
+    required this.gender,
+    required this.age,
     required this.region,
     required this.address,
     required this.role,
@@ -25,6 +29,8 @@ class UserRecord {
     return UserRecord(
       userId: json['user_id'] as int,
       fullName: json['full_name'] ?? '',
+      gender: json['gender'] ?? '',
+      age: (json['age'] as num?)?.toInt(),
       region: json['region'] ?? '',
       address: json['address'] ?? '',
       role: json['role'] ?? '',
@@ -134,6 +140,8 @@ class _UsersTableState extends State<UsersTable> {
                       columns: const [
                         DataColumn(label: Text('Stu_Id')),
                         DataColumn(label: Text('Full Name')),
+                        DataColumn(label: Text('Gender')),
+                        DataColumn(label: Text('Age')),
                         DataColumn(label: Text('Region')),
                         DataColumn(label: Text('Address')),
                         DataColumn(label: Text('Role')),
@@ -148,6 +156,8 @@ class _UsersTableState extends State<UsersTable> {
                           cells: [
                             DataCell(Text('${user.userId}')),
                             DataCell(Text(user.fullName)),
+                            DataCell(Text(user.gender)),
+                            DataCell(Text(user.age?.toString() ?? '—')),
                             DataCell(Text(user.region)),
                             DataCell(Text(user.address)),
                             DataCell(Text(user.role)),

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 
 class QuestionListPage extends StatefulWidget {
   final bool embedded;
@@ -13,7 +14,7 @@ class QuestionListPage extends StatefulWidget {
 }
 
 class _QuestionListPageState extends State<QuestionListPage> {
-  static const String apiUrl = 'http://127.0.0.1:8000/questions';
+  static final String apiUrl = '${ApiConfig.baseUrl}/questions';
 
   List<Map<String, dynamic>> questions = [];
   bool isLoading = false;

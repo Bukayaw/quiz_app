@@ -1,8 +1,13 @@
 
 import os
-import pyodbc
-from fastapi import HTTPException
+from pathlib import Path
 
+import psycopg
+from fastapi import HTTPException
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env", override=True)
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 
@@ -14,10 +19,10 @@ def get_connection():
         )
 
     try:
-        return pyodbc.connect(DATABASE_URL, timeout=10)
-    except pyodbc.Error as exc:
-        print("Database connection error:", exc)
+        return psycopg.connect(DATABASE_URL, connect_timeout=10)
+    except psycopg.Error as exc:
+        print("PostgreSQL connection error:", exc)
         raise HTTPException(
             status_code=503,
-            detail="Cannot connect to the database."
+            detail="Cannot connect to PostgreSQL database"
         ) from exc

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 
 class ExamPage extends StatefulWidget {
   const ExamPage({super.key, required this.userId});
@@ -38,15 +38,7 @@ class _ExamPageState extends State<ExamPage> {
   Timer? countdown;
   Timer? _resultReleaseTimer;
 
-  // Web/Desktop: localhost.
-  // Android emulator: 10.0.2.2.
-  // Physical phone: replace with your computer's LAN IP address.
-  String get apiBaseUrl {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-      return 'http://127.0.0.1:8000';
-    }
-    return 'http://10.0.2.2:8000';
-  }
+  String get apiBaseUrl => ApiConfig.baseUrl;
 
   @override
   void initState() {

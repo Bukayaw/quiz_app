@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 import 'register_page.dart';
 
 class UserListPage extends StatefulWidget {
@@ -14,9 +15,7 @@ class UserListPage extends StatefulWidget {
 }
 
 class _UserListPageState extends State<UserListPage> {
-  // Windows desktop API address.
-  // For Android emulator use http://10.0.2.2:8000/users
-  static const String apiUrl = 'http://127.0.0.1:8000/users';
+  static final String apiUrl = '${ApiConfig.baseUrl}/users';
 
   List<Map<String, dynamic>> users = [];
 

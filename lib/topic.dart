@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'api_config.dart';
 
 class TopicPage extends StatefulWidget {
   const TopicPage({super.key, this.embedded = false});
@@ -13,7 +14,7 @@ class TopicPage extends StatefulWidget {
 }
 
 class _TopicPageState extends State<TopicPage> {
-  static const String _apiUrl = 'http://127.0.0.1:8000/topics';
+  static final String _apiUrl = '${ApiConfig.baseUrl}/topics';
 
   final _formKey = GlobalKey<FormState>();
   final _topicNameController = TextEditingController();

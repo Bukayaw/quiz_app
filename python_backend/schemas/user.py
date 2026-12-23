@@ -69,3 +69,42 @@ class RegisterUser(BaseModel):
         if len(value.encode("utf-8")) > 72:
             raise ValueError("Password must be 72 bytes or fewer.")
         return value
+
+
+class LoginUser(BaseModel):
+    email: EmailStr
+    password: str
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value):
+        return str(value).strip().lower()
+
+
+class UpdateUser(BaseModel):
+    full_name: str = Field(min_length=2, max_length=150)
+    gender: str = Field(min_length=1, max_length=50)
+    age: int = Field(ge=1, le=120)
+    region: str = Field(min_length=1, max_length=100)
+    address: str = Field(min_length=1, max_length=250)
+    role: str = Field(max_length=50)
+    phone: str = Field(min_length=7, max_length=20)
+    email: EmailStr
+
+    @field_validator("gender")
+    @classmethod
+    def validate_gender(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Gender must not be empty.")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value):
+        return str(value).strip().lower()
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, value):
+        return value.strip()

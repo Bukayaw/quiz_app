@@ -161,6 +161,7 @@ class _QuestionPageState extends State<QuestionPage> {
                       else
                         DropdownButtonFormField<int>(
                           initialValue: selectedTopicId,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
                           decoration: const InputDecoration(
                             labelText: 'Topic',
                             border: OutlineInputBorder(),
@@ -178,6 +179,7 @@ class _QuestionPageState extends State<QuestionPage> {
                       TextFormField(
                         controller: _questionController,
                         maxLines: 3,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         decoration: const InputDecoration(
                           labelText: 'Question',
                           border: OutlineInputBorder(),
@@ -190,6 +192,7 @@ class _QuestionPageState extends State<QuestionPage> {
                       for (int i = 0; i < 4; i++) ...[
                         TextFormField(
                           controller: _optionControllers[i],
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
                           decoration: InputDecoration(
                             labelText: 'Option ${labels[i]}',
                             border: const OutlineInputBorder(),

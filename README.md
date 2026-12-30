@@ -1,5 +1,21 @@
 # myapp
 
+## Backend deployment
+
+The FastAPI backend requires these environment variables:
+
+- `DATABASE_URL`: PostgreSQL connection string used by `python_backend/database/connection.py`.
+- `CORS_ORIGINS`: Comma-separated frontend origins allowed by CORS, if needed for a deployed web build.
+
+Example local configuration:
+
+```env
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+CORS_ORIGINS=https://your-flutter-site.example
+```
+
+On Render, add `DATABASE_URL` in the service's Environment settings and redeploy. The dashboard endpoint is `GET /dashboard/stats`.
+
 A new Flutter project.
 
 ## Getting Started

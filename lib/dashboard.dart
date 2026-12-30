@@ -37,7 +37,10 @@ class _DashboardPageState extends State<DashboardPage> {
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+        throw FormatException(
+          'Dashboard request failed with HTTP ${response.statusCode}: '
+          '${_responseDetail(response.body)}',
+        );
       }
 
       final decoded = jsonDecode(response.body);
@@ -54,9 +57,45 @@ class _DashboardPageState extends State<DashboardPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorMessage = 'Could not load dashboard statistics: $error';
+        _errorMessage = _friendlyError(error);
       });
     }
+  }
+
+  String _responseDetail(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['detail'] is String) {
+        return decoded['detail'] as String;
+      }
+    } catch (_) {
+      // Use the status code below when the server did not return JSON.
+    }
+    return body.isEmpty ? 'No response details were returned.' : body;
+  }
+
+  String _friendlyError(Object error) {
+    final message = error.toString();
+
+    if (message.contains('DATABASE_URL environment variable is not configured')) {
+      return 'The dashboard service is unavailable because its database '
+          'connection is not configured.';
+    }
+    if (message.contains('Cannot connect to PostgreSQL database')) {
+      return 'The dashboard service cannot connect to the database. '
+          'Please try again later.';
+    }
+    if (message.contains('TimeoutException')) {
+      return 'The dashboard request timed out. Please try again.';
+    }
+    if (message.contains('Connection refused') ||
+        message.contains('ClientException')) {
+      return 'Could not reach the dashboard service. Check your network and API URL.';
+    }
+    if (message.contains('HTTP')) {
+      return 'Could not load dashboard statistics.\n$message';
+    }
+    return 'Could not load dashboard statistics: $message';
   }
 
   @override

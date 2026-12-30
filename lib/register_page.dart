@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -129,6 +130,13 @@ class _RegisterPageState extends State<RegisterPage> {
     return null;
   }
 
+  void _clearFieldValidationMessage() {
+    if (registrationMessage ==
+        'Please enter the correct values for the highlighted fields.') {
+      setState(() => registrationMessage = null);
+    }
+  }
+
   Future<void> registerUser() async {
     setState(() {
       registrationMessage = null;
@@ -164,7 +172,7 @@ class _RegisterPageState extends State<RegisterPage> {
               'password': passwordController.text,
             }),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
 
       final dynamic decoded = response.body.isEmpty
           ? null
@@ -220,6 +228,15 @@ class _RegisterPageState extends State<RegisterPage> {
               'Registration failed (${response.statusCode}): $message';
         });
       }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          registrationMessage =
+              'The server took too long to respond. It may be starting up or '
+              'having trouble connecting to its database. Please try again '
+              'in a minute.\nRequest URL: $apiBaseUrl/users/register';
+        });
+      }
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -251,6 +268,7 @@ class _RegisterPageState extends State<RegisterPage> {
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
       isDense: true,
+      constraints: const BoxConstraints(minHeight: 56),
       labelStyle: const TextStyle(color: Color(0xFF52657D), fontSize: 13),
       floatingLabelStyle: const TextStyle(
         color: Color(0xFF087F79),
@@ -264,26 +282,26 @@ class _RegisterPageState extends State<RegisterPage> {
       prefixIconColor: const Color(0xFF087F79),
       suffixIconColor: const Color(0xFF52657D),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: borderColor, width: 0.8),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: borderColor, width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Color(0xFF087F79), width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Color(0xFFFF9B9B)),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Color(0xFFFF9B9B), width: 1),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
 
@@ -306,6 +324,8 @@ class _RegisterPageState extends State<RegisterPage> {
       obscureText: obscureText,
       maxLength: maxLength,
       validator: validator,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      onChanged: (_) => _clearFieldValidationMessage(),
       style: const TextStyle(color: Color(0xFF17384B)),
       cursorColor: const Color(0xFF35D5C0),
       decoration: fieldDecoration(
@@ -392,11 +412,11 @@ class _RegisterPageState extends State<RegisterPage> {
             ),
             const SizedBox(height: 6),
             const Text(
-              "IT'S COMPLETELY FREE",
+              "It's Completly Free",
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFF64BFD0),
-                fontSize: 9,
+                color: Color.fromARGB(255, 4, 106, 62),
+                fontSize: 14,
                 letterSpacing: 1.4,
               ),
             ),
@@ -411,6 +431,7 @@ class _RegisterPageState extends State<RegisterPage> {
             DropdownButtonFormField<String>(
               initialValue: gender,
               decoration: fieldDecoration('Gender'),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               items: const [
                 DropdownMenuItem(value: 'Male', child: Text('Male')),
                 DropdownMenuItem(value: 'Female', child: Text('Female')),
@@ -420,7 +441,10 @@ class _RegisterPageState extends State<RegisterPage> {
                   child: Text('Prefer not to say'),
                 ),
               ],
-              onChanged: (value) => setState(() => gender = value),
+              onChanged: (value) {
+                setState(() => gender = value);
+                _clearFieldValidationMessage();
+              },
               validator: (value) =>
                   value == null ? 'Please select your gender' : null,
             ),

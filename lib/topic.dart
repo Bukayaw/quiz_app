@@ -140,6 +140,7 @@ class _TopicPageState extends State<TopicPage> {
                     controller: controller,
                     autofocus: true,
                     textCapitalization: TextCapitalization.words,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     decoration: const InputDecoration(
                       labelText: 'Topic name',
                       border: OutlineInputBorder(),
@@ -333,6 +334,7 @@ class _TopicPageState extends State<TopicPage> {
                     child: TextFormField(
                       controller: _topicNameController,
                       textCapitalization: TextCapitalization.words,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       decoration: const InputDecoration(
                         labelText: 'Topic name',
                         hintText: 'For example, Mathematics',

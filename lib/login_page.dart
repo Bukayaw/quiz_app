@@ -261,6 +261,12 @@ class _LoginPageState extends State<LoginPage> {
             TextFormField(
               controller: emailController,
               keyboardType: TextInputType.emailAddress,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              onChanged: (_) {
+                if (_loginError != null) {
+                  setState(() => _loginError = null);
+                }
+              },
               decoration: InputDecoration(
                 labelText: 'Email',
                 hintText: 'Enter your email',
@@ -291,6 +297,12 @@ class _LoginPageState extends State<LoginPage> {
             TextFormField(
               controller: passwordController,
               obscureText: _obscurePassword,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              onChanged: (_) {
+                if (_loginError != null) {
+                  setState(() => _loginError = null);
+                }
+              },
               decoration: InputDecoration(
                 labelText: 'Password',
                 hintText: 'Enter your password',

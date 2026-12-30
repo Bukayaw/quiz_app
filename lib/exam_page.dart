@@ -266,6 +266,7 @@ class _ExamPageState extends State<ExamPage> {
 
     setState(() {
       answers[currentIndex] = label;
+      examError = null;
     });
   }
 

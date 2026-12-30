@@ -1,15 +1,2 @@
-class ApiConfig {
-  static const String _configuredBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-  );
-
-  static String get baseUrl {
-    final configuredBaseUrl = _configuredBaseUrl.trim();
-
-    if (configuredBaseUrl.isNotEmpty) {
-      return configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');
-    }
-
-    return 'https://quiz-app-e4m7.onrender.com';
-  }
-}
+export 'api_config_io.dart'
+    if (dart.library.html) 'api_config_web.dart';

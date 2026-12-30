@@ -267,6 +267,8 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
 
 
 # DELETE (SOFT DELETE) TOPIC
+
+# DELETE (PERMANENT DELETE) TOPIC
 @router.delete("/{topic_id}")
 def delete_topic(topic_id: int = Path(gt=0)):
 
@@ -275,25 +277,36 @@ def delete_topic(topic_id: int = Path(gt=0)):
     try:
         cursor = connection.cursor()
 
+        # Check whether the topic exists
         cursor.execute(
             """
-            UPDATE "Topics"
-            SET "IsActive" = FALSE
-            WHERE "TopicId" = %s AND "IsActive" = TRUE
+            SELECT "TopicId"
+            FROM "Topics"
+            WHERE "TopicId" = %s
             """,
             (topic_id,)
         )
 
-        if cursor.rowcount == 0:
+        if cursor.fetchone() is None:
             raise HTTPException(
                 status_code=404,
                 detail="Topic not found."
             )
 
+        # Permanently delete the topic
+        cursor.execute(
+            """
+            DELETE FROM "Topics"
+            WHERE "TopicId" = %s
+            """,
+            (topic_id,)
+        )
+
         connection.commit()
 
         return {
-            "message": "Topic deleted successfully"
+            "message": "Topic permanently deleted successfully",
+            "topic_id": topic_id
         }
 
     except HTTPException:
@@ -303,10 +316,22 @@ def delete_topic(topic_id: int = Path(gt=0)):
     except psycopg2.Error as exc:
         connection.rollback()
         print("Delete topic database error:", exc)
+
+        # PostgreSQL foreign key violation
+        if exc.pgcode == "23503":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Cannot permanently delete this topic because "
+                    "it is referenced by questions or exam records."
+                )
+            )
+
         raise HTTPException(
             status_code=500,
-            detail="Failed to delete topic."
+            detail="Failed to permanently delete topic."
         )
 
     finally:
         connection.close()
+

@@ -1,3 +1,4 @@
+
 import psycopg2
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -28,13 +29,20 @@ class ResultReleaseUpdate(BaseModel):
     is_released: bool
 
 
+class AbandonExamRequest(BaseModel):
+    user_id: int = Field(gt=0)
+
+
+# START EXAM
 @router.post("/start", status_code=201)
 def start_exam(request: StartExamRequest):
+
     if len(set(request.question_ids)) != len(request.question_ids):
         raise HTTPException(
             status_code=400,
             detail="Question IDs must be unique."
         )
+
     if any(question_id <= 0 for question_id in request.question_ids):
         raise HTTPException(
             status_code=400,
@@ -51,6 +59,7 @@ def start_exam(request: StartExamRequest):
             'SELECT "UserId" FROM "Users" WHERE "UserId" = %s',
             (request.user_id,)
         )
+
         if cursor.fetchone() is None:
             raise HTTPException(status_code=404, detail="Student not found.")
 
@@ -58,26 +67,33 @@ def start_exam(request: StartExamRequest):
             """
             SELECT "TopicName"
             FROM "Topics"
-            WHERE "TopicId" = %s AND "IsActive" = TRUE
+            WHERE "TopicId" = %s
+                AND "IsActive" = TRUE
                 AND "IsDeleted" = FALSE
             """,
             (request.topic_id,)
         )
+
         topic = cursor.fetchone()
+
         if topic is None:
             raise HTTPException(status_code=404, detail="Topic not found.")
 
         placeholders = ", ".join("%s" for _ in request.question_ids)
+
         cursor.execute(
             f"""
             SELECT "QuestionId"
             FROM "Questions"
-            WHERE "TopicId" = %s AND "IsActive" = TRUE
+            WHERE "TopicId" = %s
+                AND "IsActive" = TRUE
                 AND "QuestionId" IN ({placeholders})
             """,
             (request.topic_id, *request.question_ids)
         )
-        valid_question_ids = {row.QuestionId for row in cursor.fetchall()}
+
+        valid_question_ids = {row[0] for row in cursor.fetchall()}
+
         if valid_question_ids != set(request.question_ids):
             raise HTTPException(
                 status_code=400,
@@ -95,10 +111,12 @@ def start_exam(request: StartExamRequest):
             """,
             (request.topic_id,)
         )
+
         exam = cursor.fetchone()
 
         if exam is None:
-            exam_name = f"{topic.TopicName} Quiz"[:150]
+            exam_name = f"{topic[0]} Quiz"[:150]
+
             cursor.execute(
                 """
                 INSERT INTO "Exams"
@@ -109,9 +127,12 @@ def start_exam(request: StartExamRequest):
                 """,
                 (request.topic_id, exam_name, len(request.question_ids))
             )
-            exam_id = cursor.fetchone().ExamId
+
+            exam_id = cursor.fetchone()[0]
+
         else:
-            exam_id = exam.ExamId
+            exam_id = exam[0]
+
             cursor.execute(
                 """
                 UPDATE "Exams"
@@ -125,20 +146,24 @@ def start_exam(request: StartExamRequest):
             'SELECT "QuestionId" FROM "Exam Questions" WHERE "ExamId" = %s',
             (exam_id,)
         )
-        exam_question_ids = {row.QuestionId for row in cursor.fetchall()}
+
+        exam_question_ids = {row[0] for row in cursor.fetchall()}
+
         cursor.execute(
             """
-            SELECT COALESCE(MAX("QuestionOrder"), 0) AS "MaxQuestionOrder"
+            SELECT COALESCE(MAX("QuestionOrder"), 0)
             FROM "Exam Questions"
             WHERE "ExamId" = %s
             """,
             (exam_id,)
         )
-        next_order = cursor.fetchone().MaxQuestionOrder
+
+        next_order = cursor.fetchone()[0]
 
         for question_id in request.question_ids:
             if question_id not in exam_question_ids:
                 next_order += 1
+
                 cursor.execute(
                     """
                     INSERT INTO "Exam Questions"
@@ -157,13 +182,20 @@ def start_exam(request: StartExamRequest):
             """,
             (request.user_id, exam_id, len(request.question_ids))
         )
-        result_id = cursor.fetchone().ResultId
+
+        result_id = cursor.fetchone()[0]
+
         connection.commit()
-        return {"result_id": result_id, "exam_id": exam_id}
+
+        return {
+            "result_id": result_id,
+            "exam_id": exam_id
+        }
 
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Start exam database error:", exc)
@@ -171,16 +203,20 @@ def start_exam(request: StartExamRequest):
             status_code=500,
             detail="Failed to start and record the exam."
         ) from exc
+
     finally:
         connection.close()
 
 
+# COMPLETE EXAM
 @router.post("/{result_id}/complete")
 def complete_exam(result_id: int, request: CompleteExamRequest):
+
     if result_id <= 0:
         raise HTTPException(status_code=400, detail="Invalid result ID.")
 
     question_ids = [answer.question_id for answer in request.answers]
+
     if len(set(question_ids)) != len(question_ids):
         raise HTTPException(
             status_code=400,
@@ -192,6 +228,7 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
     try:
         cursor = connection.cursor()
         cursor.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+
         cursor.execute(
             """
             SELECT "UserId", "ExamId", "Score", "TotalQuestions", "Status"
@@ -201,35 +238,43 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
             """,
             (result_id,)
         )
+
         result = cursor.fetchone()
+
         if result is None:
             raise HTTPException(status_code=404, detail="Exam result not found.")
-        if result.UserId != request.user_id:
+
+        if result[0] != request.user_id:
             raise HTTPException(
                 status_code=403,
                 detail="This exam result belongs to another student."
             )
-        if result.Status == "Completed":
+
+        if result[4] == "Completed":
             return {
                 "result_id": result_id,
-                "status": result.Status,
+                "status": result[4],
                 "message": "Exam result submitted and is awaiting release."
             }
-        if result.Status != "InProgress":
+
+        if result[4] != "InProgress":
             raise HTTPException(
                 status_code=409,
                 detail="This exam attempt cannot be completed."
             )
-        if len(request.answers) != result.TotalQuestions:
+
+        if len(request.answers) != result[3]:
             raise HTTPException(
                 status_code=400,
                 detail="Submitted answers do not match the exam question count."
             )
 
         placeholders = ", ".join("%s" for _ in question_ids)
+
         cursor.execute(
             f"""
-            SELECT questions."QuestionId",
+            SELECT
+                questions."QuestionId",
                 options."OptionId",
                 options."IsCorrect"
             FROM "Exam Questions" AS exam_questions
@@ -240,17 +285,23 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
             WHERE exam_questions."ExamId" = %s
                 AND questions."QuestionId" IN ({placeholders})
             """,
-            (result.ExamId, *question_ids)
+            (result[1], *question_ids)
         )
 
         valid_questions: set[int] = set()
         options_by_question: dict[int, dict[int, bool]] = {}
+
         for row in cursor.fetchall():
-            valid_questions.add(row.QuestionId)
-            if row.OptionId is not None:
-                options_by_question.setdefault(row.QuestionId, {})[
-                    row.OptionId
-                ] = bool(row.IsCorrect)
+            question_id = row[0]
+            option_id = row[1]
+            is_correct = row[2]
+
+            valid_questions.add(question_id)
+
+            if option_id is not None:
+                options_by_question.setdefault(question_id, {})[
+                    option_id
+                ] = bool(is_correct)
 
         if valid_questions != set(question_ids):
             raise HTTPException(
@@ -259,8 +310,12 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
             )
 
         score = 0
+
         for answer in request.answers:
-            question_options = options_by_question.get(answer.question_id, {})
+            question_options = options_by_question.get(
+                answer.question_id, {}
+            )
+
             if (
                 answer.selected_option_id is not None
                 and answer.selected_option_id not in question_options
@@ -274,7 +329,9 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
                 answer.selected_option_id is not None
                 and question_options.get(answer.selected_option_id, False)
             )
+
             score += int(is_correct)
+
             cursor.execute(
                 """
                 INSERT INTO "Student Answers"
@@ -293,12 +350,15 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
         cursor.execute(
             """
             UPDATE "Exam Results"
-            SET "Score" = %s, "CompletedAt" = CURRENT_TIMESTAMP,
-                "DurationSeconds" = %s, "Status" = 'Completed'
+            SET "Score" = %s,
+                "CompletedAt" = CURRENT_TIMESTAMP,
+                "DurationSeconds" = %s,
+                "Status" = 'Completed'
             WHERE "ResultId" = %s AND "Status" = 'InProgress'
             """,
             (score, request.duration_seconds, result_id)
         )
+
         connection.commit()
 
         return {
@@ -310,6 +370,7 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Complete exam database error:", exc)
@@ -317,12 +378,15 @@ def complete_exam(result_id: int, request: CompleteExamRequest):
             status_code=500,
             detail="Failed to save the exam result."
         ) from exc
+
     finally:
         connection.close()
 
 
+# GET STUDENT RESULT
 @router.get("/{result_id}/student")
 def get_student_result(result_id: int, user_id: int):
+
     if result_id <= 0 or user_id <= 0:
         raise HTTPException(status_code=400, detail="Invalid result request.")
 
@@ -330,6 +394,7 @@ def get_student_result(result_id: int, user_id: int):
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT
@@ -347,54 +412,61 @@ def get_student_result(result_id: int, user_id: int):
             """,
             (result_id, user_id)
         )
+
         result = cursor.fetchone()
+
         if result is None:
             raise HTTPException(status_code=404, detail="Exam result not found.")
 
-        if result.Status != "Completed":
+        if result[4] != "Completed":
             return {
-                "result_id": result.ResultId,
-                "status": result.Status,
+                "result_id": result[0],
+                "status": result[4],
                 "is_released": False
             }
 
-        if not result.Isreleased:
+        if not result[5]:
             return {
-                "result_id": result.ResultId,
-                "status": result.Status,
+                "result_id": result[0],
+                "status": result[4],
                 "is_released": False,
                 "message": "Your result is waiting for admin approval."
             }
 
-        percentage = result.Score * 100 / result.TotalQuestions
+        percentage = result[2] * 100 / result[3]
+
         return {
-            "result_id": result.ResultId,
-            "status": result.Status,
+            "result_id": result[0],
+            "status": result[4],
             "is_released": True,
-            "score": result.Score,
-            "total_questions": result.TotalQuestions,
+            "score": result[2],
+            "total_questions": result[3],
             "percentage": percentage,
-            "pass_mark": float(result.PassMark),
-            "passed": percentage >= float(result.PassMark)
+            "pass_mark": float(result[6]),
+            "passed": percentage >= float(result[6])
         }
 
     except HTTPException:
         raise
+
     except psycopg2.Error as exc:
         print("Get student result database error:", exc)
         raise HTTPException(
             status_code=500,
             detail="Failed to retrieve the student result."
         ) from exc
+
     finally:
         connection.close()
 
 
+# RELEASE OR HIDE STUDENT RESULT
 @router.patch("/{result_id}/release")
 def release_student_result(
     result_id: int,
     request: ResultReleaseUpdate
 ):
+
     if result_id <= 0:
         raise HTTPException(status_code=400, detail="Invalid result ID.")
 
@@ -402,6 +474,7 @@ def release_student_result(
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "Status"
@@ -410,10 +483,13 @@ def release_student_result(
             """,
             (result_id,)
         )
+
         result = cursor.fetchone()
+
         if result is None:
             raise HTTPException(status_code=404, detail="Exam result not found.")
-        if result.Status != "Completed":
+
+        if result[0] != "Completed":
             raise HTTPException(
                 status_code=409,
                 detail="Only completed exam results can be released."
@@ -427,7 +503,9 @@ def release_student_result(
             """,
             (request.is_released, result_id)
         )
+
         connection.commit()
+
         return {
             "result_id": result_id,
             "is_released": request.is_released,
@@ -441,6 +519,7 @@ def release_student_result(
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Release exam result database error:", exc)
@@ -448,16 +527,15 @@ def release_student_result(
             status_code=500,
             detail="Failed to update result release status."
         ) from exc
+
     finally:
         connection.close()
 
 
-class AbandonExamRequest(BaseModel):
-    user_id: int = Field(gt=0)
-
-
+# ABANDON EXAM
 @router.post("/{result_id}/abandon")
 def abandon_exam(result_id: int, request: AbandonExamRequest):
+
     if result_id <= 0:
         raise HTTPException(status_code=400, detail="Invalid result ID.")
 
@@ -465,6 +543,7 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "UserId", "Status"
@@ -474,17 +553,22 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
             """,
             (result_id,)
         )
+
         result = cursor.fetchone()
+
         if result is None:
             raise HTTPException(status_code=404, detail="Exam result not found.")
-        if result.UserId != request.user_id:
+
+        if result[0] != request.user_id:
             raise HTTPException(
                 status_code=403,
                 detail="This exam result belongs to another student."
             )
-        if result.Status == "Abandoned":
+
+        if result[1] == "Abandoned":
             return {"result_id": result_id, "status": "Abandoned"}
-        if result.Status != "InProgress":
+
+        if result[1] != "InProgress":
             raise HTTPException(
                 status_code=409,
                 detail="A completed exam cannot be abandoned."
@@ -507,12 +591,15 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
             """,
             (result_id,)
         )
+
         connection.commit()
+
         return {"result_id": result_id, "status": "Abandoned"}
 
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Abandon exam database error:", exc)
@@ -520,16 +607,20 @@ def abandon_exam(result_id: int, request: AbandonExamRequest):
             status_code=500,
             detail="Failed to close the exam attempt."
         ) from exc
+
     finally:
         connection.close()
 
 
+# GET ALL EXAM RESULTS
 @router.get("")
 def get_exam_results():
+
     connection = get_connection()
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT
@@ -564,38 +655,40 @@ def get_exam_results():
         )
 
         results = []
+
         for row in cursor.fetchall():
-            total_questions = row.TotalQuestions
+
+            total_questions = row[8]
+
             percentage = (
-                float(row.Score * 100 / total_questions)
+                float(row[7] * 100 / total_questions)
                 if total_questions
                 else 0
             )
 
             results.append({
-                "result_id": row.ResultId,
-                "user_id": row.UserId,
-                "student_name": row.FullName,
-                "student_email": row.Email,
-                "exam_id": row.ExamId,
-                "exam_name": row.ExamName,
-                "topic_name": row.TopicName,
-                "score": row.Score,
+                "result_id": row[0],
+                "user_id": row[1],
+                "student_name": row[2],
+                "student_email": row[3],
+                "exam_id": row[4],
+                "exam_name": row[5],
+                "topic_name": row[6],
+                "score": row[7],
                 "total_questions": total_questions,
                 "percentage": percentage,
                 "pass_mark": (
-                    float(row.PassMark) if row.PassMark is not None else None
+                    float(row[9]) if row[9] is not None else None
                 ),
                 "started_at": (
-                    row.StartedAt.isoformat() if row.StartedAt else None
+                    row[10].isoformat() if row[10] else None
                 ),
                 "completed_at": (
-                    row.CompletedAt.isoformat()
-                    if row.CompletedAt else None
+                    row[11].isoformat() if row[11] else None
                 ),
-                "duration_seconds": row.DurationSeconds,
-                "status": row.Status,
-                "is_released": bool(row.Isreleased)
+                "duration_seconds": row[12],
+                "status": row[13],
+                "is_released": bool(row[14])
             })
 
         return {"results": results}
@@ -606,5 +699,6 @@ def get_exam_results():
             status_code=500,
             detail="Failed to retrieve exam results."
         ) from exc
+
     finally:
         connection.close()

@@ -1,3 +1,4 @@
+
 import psycopg2
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, Field
@@ -15,12 +16,14 @@ class TopicStatusUpdate(BaseModel):
     is_active: bool
 
 
+# GET ALL TOPICS
 @router.get("")
 def get_topics(include_inactive: bool = Query(default=False)):
     connection = get_connection()
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "TopicId", "TopicName", "IsActive"
@@ -36,9 +39,9 @@ def get_topics(include_inactive: bool = Query(default=False)):
         return {
             "topics": [
                 {
-                    "topic_id": row.TopicId,
-                    "topic_name": row.TopicName,
-                    "is_active": bool(row.IsActive)
+                    "topic_id": row[0],
+                    "topic_name": row[1],
+                    "is_active": bool(row[2])
                 }
                 for row in rows
             ]
@@ -54,14 +57,17 @@ def get_topics(include_inactive: bool = Query(default=False)):
         connection.close()
 
 
+# UPDATE TOPIC STATUS
 @router.patch("/{topic_id}/status")
 def update_topic_status(
     status: TopicStatusUpdate,
     topic_id: int = Path(gt=0)
 ):
     connection = get_connection()
+
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             UPDATE "Topics"
@@ -70,10 +76,15 @@ def update_topic_status(
             """,
             (status.is_active, topic_id)
         )
+
         if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Topic not found.")
+            raise HTTPException(
+                status_code=404,
+                detail="Topic not found."
+            )
 
         connection.commit()
+
         return {
             "message": (
                 "Topic enabled successfully"
@@ -87,6 +98,7 @@ def update_topic_status(
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Update topic status database error:", exc)
@@ -94,13 +106,17 @@ def update_topic_status(
             status_code=500,
             detail="Failed to update topic status."
         )
+
     finally:
         connection.close()
 
 
+# CREATE TOPIC
 @router.post("", status_code=201)
 def create_topic(topic: CreateTopic):
+
     topic_name = topic.topic_name.strip()
+
     if not topic_name:
         raise HTTPException(
             status_code=400,
@@ -111,6 +127,7 @@ def create_topic(topic: CreateTopic):
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "TopicId"
@@ -119,6 +136,7 @@ def create_topic(topic: CreateTopic):
             """,
             (topic_name,)
         )
+
         if cursor.fetchone() is not None:
             raise HTTPException(
                 status_code=409,
@@ -133,7 +151,9 @@ def create_topic(topic: CreateTopic):
             """,
             (topic_name,)
         )
+
         result = cursor.fetchone()
+
         if result is None:
             raise HTTPException(
                 status_code=500,
@@ -141,15 +161,17 @@ def create_topic(topic: CreateTopic):
             )
 
         connection.commit()
+
         return {
             "message": "Topic created successfully",
-            "topic_id": result.TopicId,
+            "topic_id": result[0],
             "topic_name": topic_name
         }
 
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Create topic database error:", exc)
@@ -157,13 +179,17 @@ def create_topic(topic: CreateTopic):
             status_code=500,
             detail="Failed to create topic."
         )
+
     finally:
         connection.close()
 
 
+# UPDATE TOPIC
 @router.put("/{topic_id}")
 def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
+
     topic_name = topic.topic_name.strip()
+
     if not topic_name:
         raise HTTPException(
             status_code=400,
@@ -171,8 +197,10 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
         )
 
     connection = get_connection()
+
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "TopicId"
@@ -181,17 +209,24 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
             """,
             (topic_id,)
         )
+
         if cursor.fetchone() is None:
-            raise HTTPException(status_code=404, detail="Topic not found.")
+            raise HTTPException(
+                status_code=404,
+                detail="Topic not found."
+            )
 
         cursor.execute(
             """
             SELECT "TopicId"
             FROM "Topics"
-            WHERE "TopicName" = %s AND "IsActive" = TRUE AND "TopicId" <> %s
+            WHERE "TopicName" = %s
+            AND "IsActive" = TRUE
+            AND "TopicId" <> %s
             """,
             (topic_name, topic_id)
         )
+
         if cursor.fetchone() is not None:
             raise HTTPException(
                 status_code=409,
@@ -206,7 +241,9 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
             """,
             (topic_name, topic_id)
         )
+
         connection.commit()
+
         return {
             "message": "Topic updated successfully",
             "topic_id": topic_id,
@@ -216,6 +253,7 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Update topic database error:", exc)
@@ -223,15 +261,20 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
             status_code=500,
             detail="Failed to update topic."
         )
+
     finally:
         connection.close()
 
 
+# DELETE (SOFT DELETE) TOPIC
 @router.delete("/{topic_id}")
 def delete_topic(topic_id: int = Path(gt=0)):
+
     connection = get_connection()
+
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             UPDATE "Topics"
@@ -240,15 +283,23 @@ def delete_topic(topic_id: int = Path(gt=0)):
             """,
             (topic_id,)
         )
+
         if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Topic not found.")
+            raise HTTPException(
+                status_code=404,
+                detail="Topic not found."
+            )
 
         connection.commit()
-        return {"message": "Topic deleted successfully"}
+
+        return {
+            "message": "Topic deleted successfully"
+        }
 
     except HTTPException:
         connection.rollback()
         raise
+
     except psycopg2.Error as exc:
         connection.rollback()
         print("Delete topic database error:", exc)
@@ -256,5 +307,6 @@ def delete_topic(topic_id: int = Path(gt=0)):
             status_code=500,
             detail="Failed to delete topic."
         )
+
     finally:
         connection.close()

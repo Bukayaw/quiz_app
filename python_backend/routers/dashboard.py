@@ -1,6 +1,7 @@
 
 import psycopg2
 from fastapi import APIRouter, HTTPException
+
 from database import get_connection
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -108,15 +109,15 @@ def get_dashboard_stats():
             )
 
         return {
-            "registered_users": row.registered_users,
-            "exam_takers": row.exam_takers,
-            "exam_attempts": row.exam_attempts,
-            "total_questions": row.total_questions,
-            "total_topics": row.total_topics,
-            "total_exams": row.total_exams,
-            "passed_students": row.passed_students,
-            "failed_students": row.failed_students,
-            "students_not_taken_exam": row.students_not_taken_exam
+            "registered_users": row[0],
+            "exam_takers": row[1],
+            "exam_attempts": row[2],
+            "total_questions": row[3],
+            "total_topics": row[4],
+            "total_exams": row[5],
+            "passed_students": row[6],
+            "failed_students": row[7],
+            "students_not_taken_exam": row[8]
         }
 
     except HTTPException:

@@ -1,3 +1,4 @@
+
 import psycopg2
 from fastapi import APIRouter, HTTPException, Path, Query
 
@@ -77,6 +78,7 @@ def get_questions(
         rows = cursor.fetchall()
 
         questions = []
+
         for row in rows:
             cursor.execute(
                 """
@@ -89,25 +91,23 @@ def get_questions(
                 WHERE "QuestionId" = %s
                 ORDER BY "OptionLabel"
                 """,
-                (row.QuestionId,),
+                (row[0],),
             )
             options = cursor.fetchall()
 
             questions.append(
                 {
-                    "question_id": row.QuestionId,
-                    "topic_id": row.TopicId,
-                    "topic_name": row.TopicName,
-                    "question_text": row.QuestionText,
-                    "created_at": (
-                        row.CreatedAt.isoformat() if row.CreatedAt else None
-                    ),
+                    "question_id": row[0],
+                    "topic_id": row[1],
+                    "question_text": row[2],
+                    "created_at": row[3].isoformat() if row[3] else None,
+                    "topic_name": row[4],
                     "options": [
                         {
-                            "option_id": option.OptionId,
-                            "label": option.OptionLabel.strip(),
-                            "text": option.OptionText,
-                            "is_correct": bool(option.IsCorrect),
+                            "option_id": option[0],
+                            "label": option[1].strip(),
+                            "text": option[2],
+                            "is_correct": bool(option[3]),
                         }
                         for option in options
                     ],
@@ -133,6 +133,7 @@ def create_question(question: QuestionCreate):
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "TopicId"
@@ -141,6 +142,7 @@ def create_question(question: QuestionCreate):
             """,
             (question.topic_id,),
         )
+
         if cursor.fetchone() is None:
             raise HTTPException(
                 status_code=404,
@@ -155,7 +157,8 @@ def create_question(question: QuestionCreate):
             """,
             (question.topic_id, question.question_text.strip()),
         )
-        question_id = cursor.fetchone().QuestionId
+
+        question_id = cursor.fetchone()[0]
 
         for option in question.options:
             cursor.execute(
@@ -173,6 +176,7 @@ def create_question(question: QuestionCreate):
             )
 
         connection.commit()
+
         return {
             "message": "Question created successfully",
             "question_id": question_id,
@@ -203,6 +207,7 @@ def update_question(
 
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             SELECT "QuestionId"
@@ -211,6 +216,7 @@ def update_question(
             """,
             (question_id,),
         )
+
         if cursor.fetchone() is None:
             raise HTTPException(status_code=404, detail="Question not found.")
 
@@ -222,6 +228,7 @@ def update_question(
             """,
             (question.topic_id,),
         )
+
         if cursor.fetchone() is None:
             raise HTTPException(
                 status_code=404,
@@ -251,6 +258,7 @@ def update_question(
                     option.label,
                 ),
             )
+
             if cursor.rowcount == 0:
                 cursor.execute(
                     """
@@ -286,8 +294,10 @@ def update_question(
 @router.delete("/{question_id}")
 def delete_question(question_id: int = Path(gt=0)):
     connection = get_connection()
+
     try:
         cursor = connection.cursor()
+
         cursor.execute(
             """
             UPDATE "Questions"
@@ -296,6 +306,7 @@ def delete_question(question_id: int = Path(gt=0)):
             """,
             (question_id,),
         )
+
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Question not found.")
 

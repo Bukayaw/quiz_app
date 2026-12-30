@@ -1,12 +1,19 @@
 import psycopg
 from fastapi import APIRouter, HTTPException, Path
-from passlib.context import CryptContext
+import bcrypt
 
 from database.connection import get_connection
 from schemas.user import LoginUser, RegisterUser, UpdateUser
 
 router = APIRouter(prefix="/users", tags=["Users"])
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
 
 
 @router.post("/register", status_code=201)
@@ -33,7 +40,7 @@ def register(user: RegisterUser):
             """
             INSERT INTO "Users"
                 ("FullName", "Gender", "Age", "Region", "Address", "Role",
-                 "Phone", "Email", "PasswordHash")
+                "Phone", "Email", "password")
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING "UserId", "CreatedAt"
             """,
@@ -46,7 +53,7 @@ def register(user: RegisterUser):
                 "User",
                 user.phone,
                 user.email,
-                pwd_context.hash(user.password),
+                hash_password(user.password),
             ),
         )
         user_id, created_at = cursor.fetchone()
@@ -93,7 +100,7 @@ def login(user: LoginUser):
         cursor.execute(
             """
             SELECT "UserId", "FullName", "Gender", "Age", "Email",
-                   "PasswordHash", "Role"
+            "password", "Role"
             FROM "Users"
             WHERE LOWER(TRIM("Email")) = %s
             """,
@@ -107,7 +114,7 @@ def login(user: LoginUser):
                 detail="This email is not registered. Please sign up first.",
             )
 
-        if not pwd_context.verify(user.password, result[5]):
+        if not verify_password(user.password, result[5]):
             raise HTTPException(status_code=401, detail="Incorrect password.")
 
         return {
@@ -140,7 +147,7 @@ def get_users():
         cursor.execute(
             """
             SELECT "UserId", "FullName", "Gender", "Age", "Region",
-                   "Address", "Role", "Phone", "Email"
+            "Address", "Role", "Phone", "Email"
             FROM "Users"
             ORDER BY "UserId" DESC
             """

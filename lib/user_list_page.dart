@@ -18,6 +18,7 @@ class _UserListPageState extends State<UserListPage> {
   static final String apiUrl = '${ApiConfig.baseUrl}/users';
 
   List<Map<String, dynamic>> users = [];
+  final TextEditingController _searchController = TextEditingController();
 
   bool isLoading = false;
   String? errorMessage;
@@ -40,7 +41,38 @@ class _UserListPageState extends State<UserListPage> {
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onSearchChanged);
     fetchUsers();
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    setState(() {});
+  }
+
+  List<Map<String, dynamic>> get _filteredUsers {
+    final query = _searchController.text.trim().toLowerCase().replaceAll(
+      RegExp(r'[\s\-()]'),
+      '',
+    );
+    if (query.isEmpty) return users;
+
+    return users.where((user) {
+      final name = getValue(user, 'full_name', 'FullName').toLowerCase();
+      final phone = getValue(
+        user,
+        'phone',
+        'Phone',
+      ).toLowerCase().replaceAll(RegExp(r'[\s\-()]'), '');
+      return name.contains(query) || phone.contains(query);
+    }).toList();
   }
 
   // FETCH USERS FROM FASTAPI
@@ -55,7 +87,7 @@ class _UserListPageState extends State<UserListPage> {
     try {
       final response = await http
           .get(Uri.parse(apiUrl))
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 45));
 
       if (response.statusCode != 200) {
         throw Exception(
@@ -423,6 +455,8 @@ class _UserListPageState extends State<UserListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final filteredUsers = _filteredUsers;
+
     return Scaffold(
       backgroundColor: Colors.white,
 
@@ -432,11 +466,6 @@ class _UserListPageState extends State<UserListPage> {
         foregroundColor: Colors.black87,
         elevation: 0,
         title: const Text('Registered Users'),
-        leading: IconButton(
-          tooltip: 'Back to Admin',
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back),
-        ),
         actions: [
           IconButton(
             tooltip: 'Refresh users',
@@ -457,22 +486,54 @@ class _UserListPageState extends State<UserListPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
+            child: Column(
               children: [
-                Text(
-                  'Total users: ${users.length}',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Text(
+                      _searchController.text.trim().isEmpty
+                          ? 'Total users: ${users.length}'
+                          : 'Showing ${filteredUsers.length} of ${users.length} users',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (isLoading)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 400,
+                    child: TextField(
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        labelText: 'Search users',
+                        hintText: 'Name or phone number',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: _searchController.clear,
+                                icon: const Icon(Icons.clear),
+                              ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const Spacer(),
-                if (isLoading)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
               ],
             ),
           ),
@@ -508,6 +569,13 @@ class _UserListPageState extends State<UserListPage> {
                             ],
                           ),
                   )
+                : filteredUsers.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No users match your search.',
+                      textAlign: TextAlign.center,
+                    ),
+                  )
                 : SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SizedBox(
@@ -525,11 +593,11 @@ class _UserListPageState extends State<UserListPage> {
 
                           Expanded(
                             child: ListView.builder(
-                              itemCount: users.length,
+                              itemCount: filteredUsers.length,
                               itemBuilder: (context, index) {
                                 return Column(
                                   children: [
-                                    buildUserRow(users[index], index),
+                                    buildUserRow(filteredUsers[index], index),
                                     const Divider(
                                       height: 1,
                                       thickness: 0.5,

@@ -266,8 +266,6 @@ def update_topic(topic: CreateTopic, topic_id: int = Path(gt=0)):
         connection.close()
 
 
-# DELETE (SOFT DELETE) TOPIC
-
 # DELETE (PERMANENT DELETE) TOPIC
 @router.delete("/{topic_id}")
 def delete_topic(topic_id: int = Path(gt=0)):

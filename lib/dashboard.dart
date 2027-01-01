@@ -34,7 +34,7 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       final response = await http
           .get(Uri.parse('$_apiBaseUrl/dashboard/stats'))
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 45));
 
       if (response.statusCode != 200) {
         throw FormatException(
@@ -77,7 +77,9 @@ class _DashboardPageState extends State<DashboardPage> {
   String _friendlyError(Object error) {
     final message = error.toString();
 
-    if (message.contains('DATABASE_URL environment variable is not configured')) {
+    if (message.contains(
+      'DATABASE_URL environment variable is not configured',
+    )) {
       return 'The dashboard service is unavailable because its database '
           'connection is not configured.';
     }

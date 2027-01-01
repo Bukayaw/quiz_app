@@ -56,10 +56,16 @@ def get_questions(
                 q."TopicId",
                 q."QuestionText",
                 q."CreatedAt",
-                t."TopicName"
+                t."TopicName",
+                o."OptionId",
+                o."OptionLabel",
+                o."OptionText",
+                o."IsCorrect"
             FROM "Questions" AS q
             INNER JOIN "Topics" AS t
                 ON q."TopicId" = t."TopicId"
+            LEFT JOIN "Question Options" AS o
+                ON o."QuestionId" = q."QuestionId"
             WHERE q."IsActive" = TRUE
             AND t."IsActive" = TRUE
         """
@@ -73,46 +79,37 @@ def get_questions(
             sql += ' AND t."TopicName" = %s'
             params.append(topic.strip())
 
-        sql += ' ORDER BY q."QuestionId"'
+        sql += ' ORDER BY q."QuestionId", o."OptionLabel"'
         cursor.execute(sql, tuple(params))
         rows = cursor.fetchall()
 
-        questions = []
+        questions_by_id = {}
 
         for row in rows:
-            cursor.execute(
-                """
-                SELECT
-                    "OptionId",
-                    "OptionLabel",
-                    "OptionText",
-                    "IsCorrect"
-                FROM "Question Options"
-                WHERE "QuestionId" = %s
-                ORDER BY "OptionLabel"
-                """,
-                (row[0],),
-            )
-            options = cursor.fetchall()
-
-            questions.append(
+            question_id = row[0]
+            question = questions_by_id.setdefault(
+                question_id,
                 {
-                    "question_id": row[0],
+                    "question_id": question_id,
                     "topic_id": row[1],
                     "question_text": row[2],
                     "created_at": row[3].isoformat() if row[3] else None,
                     "topic_name": row[4],
-                    "options": [
-                        {
-                            "option_id": option[0],
-                            "label": option[1].strip(),
-                            "text": option[2],
-                            "is_correct": bool(option[3]),
-                        }
-                        for option in options
-                    ],
-                }
+                    "options": [],
+                },
             )
+
+            if row[5] is not None:
+                question["options"].append(
+                    {
+                        "option_id": row[5],
+                        "label": row[6].strip(),
+                        "text": row[7],
+                        "is_correct": bool(row[8]),
+                    }
+                )
+
+        questions = list(questions_by_id.values())
 
         return {"questions": questions}
 

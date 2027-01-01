@@ -47,7 +47,7 @@ class _ExamResultPageState extends State<ExamResultPage> {
     try {
       final response = await http
           .get(Uri.parse('$_apiBaseUrl/results'))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 45));
 
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -126,13 +126,32 @@ class _ExamResultPageState extends State<ExamResultPage> {
     if (query.isEmpty) return _results;
 
     return _results.where((result) {
+      final displayStatus = _displayStatus(result);
+      final isReleased = result['is_released'] == true;
+      final visibility =
+          result['status']?.toString().toLowerCase() == 'completed'
+          ? (isReleased ? 'Released' : 'Waiting for admin')
+          : 'Unavailable';
+      final score = _formatScore(result);
+      final date = _formatDate(result['completed_at']);
+      final duration = _formatDuration(result['duration_seconds']);
       final searchableValues = [
         result['result_id'],
+        result['user_id'],
+        result['exam_id'],
         result['student_name'],
         result['student_email'],
         result['exam_name'],
         result['topic_name'],
         result['status'],
+        displayStatus,
+        visibility,
+        score,
+        date,
+        duration,
+        result['score'],
+        result['percentage'],
+        result['pass_mark'],
       ];
       return searchableValues.any(
         (value) => value?.toString().toLowerCase().contains(query) ?? false,
@@ -235,8 +254,11 @@ class _ExamResultPageState extends State<ExamResultPage> {
             children: [
               Expanded(
                 child: Text(
-                  '${_results.length} exam result'
-                  '${_results.length == 1 ? '' : 's'}',
+                  _searchController.text.trim().isEmpty
+                      ? '${_results.length} exam result'
+                            '${_results.length == 1 ? '' : 's'}'
+                      : '${filteredResults.length} of ${_results.length} exam result'
+                            '${filteredResults.length == 1 ? '' : 's'}',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
@@ -251,22 +273,33 @@ class _ExamResultPageState extends State<ExamResultPage> {
             ],
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              labelText: 'Search student or exam',
-              hintText: 'Name, email, exam, topic, or result ID',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: _searchController.clear,
-                      icon: const Icon(Icons.clear),
-                    ),
-              border: const OutlineInputBorder(),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 400,
+              child: TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  labelText: 'Search student or exam',
+                  hintText:
+                      'Name, email, exam, topic, score, status, or result ID',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: _searchController.clear,
+                          icon: const Icon(Icons.clear),
+                        ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                ),
+              ),
             ),
           ),
+
           if (_loading) ...[
             const SizedBox(height: 12),
             const LinearProgressIndicator(),

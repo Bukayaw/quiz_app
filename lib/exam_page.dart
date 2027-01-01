@@ -460,20 +460,29 @@ class _ExamPageState extends State<ExamPage> {
         const Text(
           'Welcome to Exam Page',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 21, color: Colors.blue),
+          style: TextStyle(
+            fontSize: 30,
+            color: Color.fromARGB(255, 7, 109, 193),
+          ),
         ),
         const SizedBox(height: 8),
         const Text(
           'Please select a topic and click Start to take the exam.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, color: Colors.blue),
+          style: TextStyle(
+            fontSize: 16,
+            color: Color.fromARGB(255, 7, 109, 193),
+          ),
         ),
         const SizedBox(height: 16),
         Expanded(
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.blue, width: 1.5),
+              border: Border.all(
+                color: const Color.fromARGB(255, 11, 112, 195),
+                width: 1.5,
+              ),
             ),
             child: Column(
               children: [
@@ -506,7 +515,7 @@ class _ExamPageState extends State<ExamPage> {
                   const Expanded(
                     child: Center(
                       child: Text(
-                        'No active topics found. Add active topics in the backend first.',
+                        'No active topics found. Admin did not add any topics yet.',
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -556,7 +565,7 @@ class _ExamPageState extends State<ExamPage> {
                         : startExam,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: Colors.blue,
+                      foregroundColor: Color.fromARGB(255, 7, 109, 193),
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 32,
@@ -602,7 +611,7 @@ class _ExamPageState extends State<ExamPage> {
                 selectedTopicName,
                 style: const TextStyle(
                   fontSize: 20,
-                  color: Colors.blue,
+                  color: Color.fromARGB(255, 7, 109, 193),
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -612,7 +621,9 @@ class _ExamPageState extends State<ExamPage> {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: remainingSeconds <= 60 ? Colors.red : Colors.blue,
+                color: remainingSeconds <= 60
+                    ? Colors.red
+                    : Color.fromARGB(255, 7, 109, 193),
               ),
             ),
           ],
@@ -643,12 +654,12 @@ class _ExamPageState extends State<ExamPage> {
               return Card(
                 elevation: 0,
                 color: selected
-                    ? Colors.blue.withValues(alpha: 0.10)
+                    ? Color.fromARGB(255, 7, 109, 193).withValues(alpha: 0.10)
                     : Colors.white,
                 child: RadioListTile<String>(
                   value: label,
                   groupValue: answers[currentIndex],
-                  activeColor: Colors.blue,
+                  activeColor: Color.fromARGB(255, 7, 109, 193),
                   title: Text('$label. $text'),
                   onChanged: submitted
                       ? null
@@ -746,7 +757,10 @@ class _ExamPageState extends State<ExamPage> {
                   const SizedBox(height: 8),
                   Text(
                     '${(result['percentage'] as num).toStringAsFixed(1)}%',
-                    style: const TextStyle(fontSize: 20, color: Colors.blue),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      color: Color.fromARGB(255, 7, 109, 193),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   const Text('Your result has been saved.'),

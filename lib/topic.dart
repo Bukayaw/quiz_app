@@ -18,6 +18,7 @@ class _TopicPageState extends State<TopicPage> {
 
   final _formKey = GlobalKey<FormState>();
   final _topicNameController = TextEditingController();
+  final _searchController = TextEditingController();
   List<Map<String, dynamic>> _topics = [];
   bool _loading = true;
   bool _saving = false;
@@ -26,13 +27,32 @@ class _TopicPageState extends State<TopicPage> {
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onSearchChanged);
     _loadTopics();
   }
 
   @override
   void dispose() {
     _topicNameController.dispose();
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    setState(() {});
+  }
+
+  List<Map<String, dynamic>> get _filteredTopics {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return _topics;
+
+    return _topics.where((topic) {
+      final name = topic['topic_name']?.toString().toLowerCase() ?? '';
+      final id = topic['topic_id']?.toString().toLowerCase() ?? '';
+      return name.contains(query) || id.contains(query);
+    }).toList();
   }
 
   Future<void> _loadTopics() async {
@@ -44,7 +64,7 @@ class _TopicPageState extends State<TopicPage> {
     try {
       final response = await http
           .get(Uri.parse('$_apiUrl?include_inactive=true'))
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 45));
 
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -314,143 +334,216 @@ class _TopicPageState extends State<TopicPage> {
 
   @override
   Widget build(BuildContext context) {
-    final content = Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 650),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text(
-              'Add a topic',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 16),
-            Form(
-              key: _formKey,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _topicNameController,
-                      textCapitalization: TextCapitalization.words,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      decoration: const InputDecoration(
-                        labelText: 'Topic name',
-                        hintText: 'For example, Mathematics',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) {
-                        final name = value?.trim() ?? '';
-                        if (name.isEmpty) return 'Enter a topic name.';
-                        if (name.length > 100) {
-                          return 'Topic name must be 100 characters or fewer.';
-                        }
-                        return null;
-                      },
-                      onFieldSubmitted: (_) => _saving ? null : _addTopic(),
+    final filteredTopics = _filteredTopics;
+
+    final topicContent = ListView(
+      padding: widget.embedded
+          ? const EdgeInsets.fromLTRB(0, 24, 24, 24)
+          : const EdgeInsets.all(24),
+      children: [
+        Text(
+          'Register a new topic',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 16),
+        Form(
+          key: _formKey,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _topicNameController,
+                  textCapitalization: TextCapitalization.words,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  decoration: InputDecoration(
+                    labelText: 'Enter topic name',
+                    hintText: 'For example, Mathematics',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : _addTopic,
-                      icon: _saving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.add),
-                      label: Text(_saving ? 'Saving' : 'Add'),
-                    ),
-                  ),
-                ],
+                  validator: (value) {
+                    final name = value?.trim() ?? '';
+                    if (name.isEmpty) return 'Please enter a topic name.';
+                    if (name.length > 100) {
+                      return 'Topic name must be 100 characters or fewer.';
+                    }
+                    return null;
+                  },
+                  onFieldSubmitted: (_) => _saving ? null : _addTopic(),
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Text(
-                  'Topics (${_topics.length})',
-                  style: Theme.of(context).textTheme.titleMedium,
+              const SizedBox(width: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _addTopic,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.add),
+                  label: Text(_saving ? 'Saving' : 'Add'),
                 ),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Refresh topics',
-                  onPressed: _loading ? null : _loadTopics,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _errorMessage!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_topics.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Text('No topics have been added yet.'),
-              )
-            else
-              ..._topics.map((topic) {
-                final isActive = topic['is_active'] != false;
-                return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.topic_outlined,
-                      color: isActive ? null : Colors.grey,
-                    ),
-                    title: Text(topic['topic_name']?.toString() ?? 'Unnamed'),
-                    subtitle: Text(
-                      'ID: ${topic['topic_id'] ?? '—'} • '
-                      '${isActive ? 'Enabled — visible to users' : 'Disabled — hidden from users'}',
-                    ),
-                    trailing: Wrap(
-                      spacing: 4,
-                      children: [
-                        IconButton(
-                          tooltip: isActive ? 'Disable topic' : 'Enable topic',
-                          onPressed: () => _setTopicEnabled(topic, !isActive),
-                          icon: Icon(
-                            isActive
-                                ? Icons.toggle_on
-                                : Icons.toggle_off_outlined,
-                            color: isActive ? Colors.green : Colors.grey,
-                            size: 30,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Edit topic',
-                          onPressed: isActive ? () => _editTopic(topic) : null,
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete topic',
-                          onPressed: () => _deleteTopic(topic),
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.red,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+          ),
+        ),
+
+        const SizedBox(height: 24),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: 350,
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search by topic name or ID',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: _searchController.clear,
+                        icon: const Icon(Icons.clear),
+                      ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Text(
+              _searchController.text.trim().isEmpty
+                  ? 'Total Topics (${_topics.length})'
+                  : 'Showing ${filteredTopics.length} of ${_topics.length} topics',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Refresh topics',
+              onPressed: _loading ? null : _loadTopics,
+              icon: const Icon(Icons.refresh),
+            ),
           ],
         ),
-      ),
+        if (_errorMessage != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _errorMessage!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_topics.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Text('No topics have been added yet.'),
+          )
+        else if (filteredTopics.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              'No topics match your search.',
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 32,
+                headingRowColor: WidgetStatePropertyAll(
+                  Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                ),
+                columns: const [
+                  DataColumn(label: Text('Topic Id')),
+                  DataColumn(label: Text('Topic Name')),
+                  DataColumn(label: Text('Action')),
+                ],
+                rows: filteredTopics.map((topic) {
+                  final isActive = topic['is_active'] != false;
+                  return DataRow(
+                    cells: [
+                      DataCell(Text(topic['topic_id']?.toString() ?? '—')),
+                      DataCell(
+                        SizedBox(
+                          width: 400,
+                          child: Text(
+                            topic['topic_name']?.toString() ?? 'Unnamed',
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: isActive
+                                  ? 'Disable topic'
+                                  : 'Enable topic',
+                              onPressed: () =>
+                                  _setTopicEnabled(topic, !isActive),
+                              icon: Icon(
+                                isActive
+                                    ? Icons.toggle_on
+                                    : Icons.toggle_off_outlined,
+                                color: isActive ? Colors.green : Colors.grey,
+                                size: 30,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit topic',
+                              onPressed: isActive
+                                  ? () => _editTopic(topic)
+                                  : null,
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete topic',
+                              onPressed: () => _deleteTopic(topic),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+      ],
     );
+
+    final content = widget.embedded
+        ? SizedBox.expand(child: topicContent)
+        : Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: topicContent,
+            ),
+          );
 
     if (widget.embedded) return content;
     return Scaffold(

@@ -63,6 +63,7 @@ flutter:
     - assets/images/stu.png
     - assets/images/luck.png
     - assets/images/log.png
+    - assets/images/mi.png
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

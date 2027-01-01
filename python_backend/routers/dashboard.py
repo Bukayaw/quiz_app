@@ -1,7 +1,6 @@
 
-import psycopg2
+import psycopg
 from fastapi import APIRouter, HTTPException
-
 from database import get_connection
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -18,26 +17,35 @@ def get_dashboard_stats():
 
         cursor.execute("""
             WITH LatestCompletedResults AS (
-                SELECT
+                SELECT DISTINCT ON (result."UserId")
                     result."UserId",
                     result."Score",
                     result."TotalQuestions",
-                    exams."PassMark",
-                    ROW_NUMBER() OVER (
-                        PARTITION BY result."UserId"
-                        ORDER BY
-                            result."CompletedAt" DESC NULLS LAST,
-                            result."ResultId" DESC
-                    ) AS attempt_rank
+                    exams."PassMark"
                 FROM "Exam Results" AS result
                 INNER JOIN "Exams" AS exams
                     ON exams."ExamId" = result."ExamId"
                 WHERE result."Status" = 'Completed'
+                ORDER BY
+                    result."UserId",
+                    result."CompletedAt" DESC NULLS LAST,
+                    result."ResultId" DESC
             ),
-            StudentsWithAttempts AS (
-                SELECT DISTINCT "UserId"
-                FROM "Exam Results"
+
+            ResultStatistics AS (
+                SELECT
+                    COUNT(*) FILTER (
+                        WHERE "Score" * 100.0 /
+                        NULLIF("TotalQuestions", 0) >= "PassMark"
+                    ) AS passed_students,
+
+                    COUNT(*) FILTER (
+                        WHERE "Score" * 100.0 /
+                        NULLIF("TotalQuestions", 0) < "PassMark"
+                    ) AS failed_students
+                FROM LatestCompletedResults
             )
+
             SELECT
                 (
                     SELECT COUNT(*)
@@ -74,29 +82,23 @@ def get_dashboard_stats():
                     WHERE "IsActive" = TRUE
                 ) AS total_exams,
 
-                (
-                    SELECT COUNT(*)
-                    FROM LatestCompletedResults
-                    WHERE attempt_rank = 1
-                      AND "Score" * 100.0 /
-                        NULLIF("TotalQuestions", 0) >= "PassMark"
-                ) AS passed_students,
+                (SELECT passed_students FROM ResultStatistics)
+                    AS passed_students,
 
-                (
-                    SELECT COUNT(*)
-                    FROM LatestCompletedResults
-                    WHERE attempt_rank = 1
-                      AND "Score" * 100.0 /
-                        NULLIF("TotalQuestions", 0) < "PassMark"
-                ) AS failed_students,
+                (SELECT failed_students FROM ResultStatistics)
+                    AS failed_students,
 
                 (
                     SELECT COUNT(*)
                     FROM "Users" AS users
-                    LEFT JOIN StudentsWithAttempts AS attempts
-                        ON attempts."UserId" = users."UserId"
-                    WHERE COALESCE(UPPER(BTRIM(users."Role")), '') <> 'ADMIN'
-                    AND attempts."UserId" IS NULL
+                    WHERE COALESCE(
+                        UPPER(BTRIM(users."Role")), ''
+                    ) <> 'ADMIN'
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM "Exam Results" AS results
+                        WHERE results."UserId" = users."UserId"
+                    )
                 ) AS students_not_taken_exam
         """)
 
@@ -123,7 +125,7 @@ def get_dashboard_stats():
     except HTTPException:
         raise
 
-    except psycopg2.Error as exc:
+    except psycopg.Error as exc:
         print("DASHBOARD DATABASE ERROR:", repr(exc))
         raise HTTPException(
             status_code=500,

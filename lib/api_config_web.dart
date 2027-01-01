@@ -7,14 +7,17 @@ class ApiConfig {
 
   static String get baseUrl {
     final configuredBaseUrl = _configuredBaseUrl.trim();
+
     if (configuredBaseUrl.isNotEmpty) {
       return configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');
     }
 
     final hostname = web.window.location.hostname.toLowerCase();
+
     if (hostname == 'localhost' || hostname == '127.0.0.1') {
-      return 'http://127.0.0.1:8000';
+      return 'http://127.0.0.1:8001';
     }
+
     return 'https://quiz-app-e4m7.onrender.com';
   }
 }

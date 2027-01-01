@@ -17,13 +17,45 @@ class _QuestionListPageState extends State<QuestionListPage> {
   static final String apiUrl = '${ApiConfig.baseUrl}/questions';
 
   List<Map<String, dynamic>> questions = [];
+  final TextEditingController _searchController = TextEditingController();
   bool isLoading = false;
   String? errorMessage;
 
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onSearchChanged);
     fetchQuestions();
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    setState(() {});
+  }
+
+  List<Map<String, dynamic>> get _filteredQuestions {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return questions;
+
+    return questions.where((question) {
+      final questionId =
+          question['question_id']?.toString().toLowerCase() ?? '';
+      final questionText =
+          question['question_text']?.toString().toLowerCase() ?? '';
+      final topicName = question['topic_name']?.toString().toLowerCase() ?? '';
+      final topicId = question['topic_id']?.toString().toLowerCase() ?? '';
+      return questionId.contains(query) ||
+          questionText.contains(query) ||
+          topicName.contains(query) ||
+          topicId.contains(query);
+    }).toList();
   }
 
   Future<void> fetchQuestions() async {
@@ -35,7 +67,7 @@ class _QuestionListPageState extends State<QuestionListPage> {
     try {
       final response = await http
           .get(Uri.parse(apiUrl))
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 45));
 
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -335,22 +367,24 @@ class _QuestionListPageState extends State<QuestionListPage> {
       await fetchQuestions();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete question: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not delete question: $e')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final filteredQuestions = _filteredQuestions;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recorded Questions'),
-        leading: IconButton(
-          tooltip: 'Back to Admin',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
+        // leading: IconButton(
+        //   tooltip: 'Back to Admin',
+        //   icon: const Icon(Icons.arrow_back),
+        //   onPressed: () => Navigator.pop(context),
+        // ),
         actions: [
           IconButton(
             tooltip: 'Refresh questions',
@@ -369,9 +403,43 @@ class _QuestionListPageState extends State<QuestionListPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Total questions: ${questions.length}'),
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _searchController.text.trim().isEmpty
+                        ? 'Total questions: ${questions.length}'
+                        : 'Showing ${filteredQuestions.length} of ${questions.length} questions',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 400,
+                    child: TextField(
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        labelText: 'Search questions',
+                        hintText: 'Question ID, question text, or topic',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: _searchController.clear,
+                                icon: const Icon(Icons.clear),
+                              ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (isLoading) const LinearProgressIndicator(),
@@ -405,10 +473,17 @@ class _QuestionListPageState extends State<QuestionListPage> {
                                 : 'Unable to display questions',
                           ),
                   )
+                : filteredQuestions.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No questions match your search.',
+                      textAlign: TextAlign.center,
+                    ),
+                  )
                 : ListView.builder(
-                    itemCount: questions.length,
+                    itemCount: filteredQuestions.length,
                     itemBuilder: (context, index) {
-                      final question = questions[index];
+                      final question = filteredQuestions[index];
                       final options =
                           question['options'] as List<dynamic>? ?? [];
 
